@@ -55,6 +55,6 @@ total    1.819s  0 failed
 saved duckdb-tpch-sf1-parquet-20261228T174357-6b8b
 ```
 
-## License
+### License
 
-The code is under the [MIT license](https://github.com/muredata/murebench/blob/main/LICENSE). The TPC-H and TPC-DS queries are under the [TPC license](https://github.com/muredata/murebench/blob/main/src/murebench/benchmarks/sql/EULA.txt), see the [notice](https://github.com/muredata/murebench/blob/main/src/murebench/benchmarks/sql/NOTICE.txt).
+[MIT](https://github.com/muredata/murebench/blob/main/LICENSE)
