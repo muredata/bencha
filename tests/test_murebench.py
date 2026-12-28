@@ -733,7 +733,7 @@ def local_session(platform_session, monkeypatch):
 
 
 def test_local_spark_gets_azure_tokens(local_session, monkeypatch):
-    monkeypatch.setattr("murebench.engines.hadoop.azure_token", lambda: "token")
+    monkeypatch.setattr("murebench.spark_storage.azure_token", lambda: "token")
     engine = ENGINES["spark"]()
     engine.register("a", "abfss://box@mine.dfs.core.windows.net/a", "parquet")
     engine.register("b", "abfss://box@mine.dfs.core.windows.net/b", "parquet")
@@ -751,7 +751,7 @@ def test_local_spark_gets_azure_tokens(local_session, monkeypatch):
 
 def test_local_spark_renews_the_aws_keys(local_session, monkeypatch):
     signed_in = MagicMock()
-    monkeypatch.setattr("murebench.engines.hadoop.aws_credentials", lambda: signed_in)
+    monkeypatch.setattr("murebench.spark_storage.aws_credentials", lambda: signed_in)
     engine = ENGINES["spark"]()
     engine.register("a", "s3://bucket/a", "parquet")
     signed_in.get_frozen_credentials.return_value = MagicMock(access_key="new")
