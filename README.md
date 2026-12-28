@@ -4,7 +4,7 @@
 
 A tiny benchmarking toolbox for query engines.
 
-| Engine | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
+| | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|---|
 | **OSS engines** | | | |
 | [`duckdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
