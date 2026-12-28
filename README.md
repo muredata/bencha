@@ -22,8 +22,15 @@ murebench generate --benchmark tpcds --scale 1 --format delta
 murebench generate --benchmark clickbench --scale 0.01 --format iceberg
 ```
 
-Choose where the data goes with `--data`:
+`--data` takes a local or mounted folder:
 
 ```bash
+# Local folder
 murebench generate --benchmark tpch --scale 1 --format delta --data ./data/tpch_sf1
+
+# Microsoft Fabric lakehouse, as tables
+murebench generate --benchmark tpch --scale 1 --format delta --data /lakehouse/default/Tables/tpch_sf1
+
+# Microsoft Fabric lakehouse, as files
+murebench generate --benchmark tpch --scale 1 --format parquet --data /lakehouse/default/Files/tpch_sf1
 ```
