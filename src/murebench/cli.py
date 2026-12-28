@@ -3,6 +3,7 @@ import sys
 
 from .benchmarks import BENCHMARKS
 from .comparison import compare
+from .config import parse_config
 from .datagen import COMPRESSIONS, FORMATS, generate
 from .engines import ENGINES
 from .results import QueryResult, join, load_result, saved_results
@@ -41,6 +42,12 @@ def _parser() -> argparse.ArgumentParser:
     runs.add_argument("--queries", type=_numbers, help="for example 1,3,6 (default all)")
     runs.add_argument("--iterations", type=int, default=3, help="runs per query (default 3)")
     runs.add_argument("--output", help="folder or URL for the result, such as s3://bucket/results")
+    runs.add_argument(
+        "--config",
+        action="append",
+        default=[],
+        help="engine setting as name=value, or a JSON file or URL with several, can be repeated",
+    )
     runs.set_defaults(command=_run)
 
     make = commands.add_parser("generate", parents=[data], help="create the data only")
@@ -82,6 +89,7 @@ def _run(args) -> int:
         row_group_mb=args.row_group_mb,
         files=args.files,
         compression=args.compression,
+        config=parse_config(args.config),
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
     print(f"saved {join(args.output, result.id + '.json') if args.output else result.id}")
@@ -109,7 +117,9 @@ def _compare(args) -> int:
     print(f"A: {first.id}\nB: {second.id}\n")
     for name, (a, b) in comparison.versions.items():
         print(f"different {name.replace('_', ' ')}: A {a or 'unknown'}, B {b or 'unknown'}")
-    if comparison.versions:
+    for name, (a, b) in comparison.config.items():
+        print(f"different {name}: A {a or 'default'}, B {b or 'default'}")
+    if comparison.versions or comparison.config:
         print()
     print(f"{'query':>5} {'A':>9} {'B':>9} {'B/A':>7}")
     for row in comparison.queries:

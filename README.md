@@ -49,6 +49,29 @@ These options are for TPC-H and TPC-DS. Give `run` the same ones to use that dat
 - **Azure or OneLake**: `abfss://container@account.dfs.core.windows.net/tpch_sf1`
 - **Amazon S3**: `s3://bucket/tpch_sf1`
 
+## Engine settings
+
+`--config` passes settings to the engine. Repeat it to add more, as `name=value` or as a JSON file or URL. The last value wins:
+
+```bash
+murebench run --platform duckdb --benchmark tpch --config threads=4 --config memory_limit=8GB
+murebench run --platform spark --benchmark tpch --config spark.json --config spark.driver.memory=28g
+```
+
+In Python, it is a dictionary or the path of the file:
+
+```python
+murebench.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
+```
+
+- **DuckDB**: its [configuration options](https://duckdb.org/docs/stable/configuration/overview)
+- **Spark**: any Spark setting. `spark` gets 60% of the machine's memory by default, between 4 and 31 GB.
+- **Fabric, Databricks and EMR**: only what a running session can change, and it is put back after the run. Set the rest, such as executor memory, where the session starts.
+- **Sail**: its own settings, such as `execution.batch_size`, not those of Spark
+- **Polars**: none
+
+The result keeps the settings, without the values that look like secrets, and `compare` tells which ones differ. Spark and Sail can ignore a misspelled name without an error.
+
 ## Output
 
 Each run prints the time of every query and saves a JSON file with the times and versions. It goes to `~/.murebench/results`, or to the folder, `s3://` or `abfss://` path in `--output`.

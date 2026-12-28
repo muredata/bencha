@@ -15,12 +15,12 @@ class DatabricksSpark(Spark):
         "spark.databricks.clusterUsageTags.clusterWorkers",
     )
 
-    def __init__(self):
+    def __init__(self, config: dict[str, str] | None = None):
         # Such as 18.0, or client.6.10 on serverless, which has no cluster settings to record.
         runtime = os.environ.get("DATABRICKS_RUNTIME_VERSION", "")
         if runtime.startswith("client."):
             self.recorded = ()
-        super().__init__()
+        super().__init__(config)
         self.runtime_version = runtime or None
 
     def reader(self, format: str) -> str | None:

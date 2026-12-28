@@ -10,8 +10,8 @@ class EmrSpark(Spark):
         "spark.dynamicAllocation.maxExecutors",
     )
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, config: dict[str, str] | None = None):
+        super().__init__(config)
         self.runtime_version = self.session.conf.get("spark.emr.releaseLabel", None)
 
     def start(self):

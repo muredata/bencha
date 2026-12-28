@@ -1,4 +1,5 @@
 import os
+from unittest.mock import patch
 
 from ..credentials import aws_login
 from ..storage import options
@@ -8,7 +9,7 @@ from .spark import SparkSQL
 class Sail(SparkSQL):
     """LakeSail's Sail: Spark SQL on a Rust engine, through Spark Connect and without Java."""
 
-    def __init__(self):
+    def __init__(self, config: dict[str, str] | None = None):
         import pysail
         from pysail.spark import SparkConnectServer
         from pyspark.sql.connect.session import SparkSession
@@ -17,7 +18,16 @@ class Sail(SparkSQL):
         os.environ.setdefault("RUST_LOG", "off")
         self.version = pysail.__version__
         self.login: dict[str, str] = {}
-        self.server = SparkConnectServer()
+        # Sail only takes settings as variables: execution.batch_size is SAIL_EXECUTION__BATCH_SIZE.
+        variables = {
+            f"SAIL_{name.replace('.', '__').upper()}": value
+            for name, value in (config or {}).items()
+        }
+        with patch.dict(os.environ, variables):
+            try:
+                self.server = SparkConnectServer()
+            except RuntimeError as error:
+                raise ValueError(f"Sail refused the config: {error}") from error
         self.server.start()
         host, port = self.server.listening_address
         # Always its own session, because an active one would run the queries on Spark.
