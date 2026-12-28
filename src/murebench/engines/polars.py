@@ -1,7 +1,8 @@
 from importlib.metadata import version
 from importlib.util import find_spec
 
-from ..storage import aws_login, iceberg_options, options
+from ..credentials import aws_login
+from ..storage import iceberg_options, options
 from .base import Engine
 
 
@@ -34,8 +35,6 @@ class Polars(Engine):
         self.context.register(name, frame)
 
     def reader(self, format: str) -> str | None:
-        if format == "parquet":
-            return None  # part of Polars
         library = "deltalake"
         if format == "iceberg":
             # Polars plans with PyIceberg when its own plugin is missing.

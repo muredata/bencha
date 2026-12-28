@@ -1,4 +1,4 @@
-from ..storage import aws_login, aws_region, azure_account, azure_key, azure_token
+from ..credentials import aws_login, aws_region, azure_account, azure_key, azure_token
 from .base import Engine
 
 
@@ -44,8 +44,6 @@ class DuckDB(Engine):
         self.connection.execute(f"CREATE OR REPLACE SECRET ({secret})")
 
     def reader(self, format: str) -> str | None:
-        if format == "parquet":
-            return None  # part of DuckDB
         extensions = "SELECT extension_version FROM duckdb_extensions() WHERE extension_name = ?"
         [version] = self.connection.execute(extensions, [format]).fetchone()
         return f"{format} extension {version}"

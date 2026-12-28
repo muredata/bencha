@@ -18,7 +18,7 @@ class Engine(ABC):
         """Run the query, fetch the full answer and return its number of rows."""
 
     def reader(self, format: str) -> str | None:
-        """Name the library that reads the format and its version, or None if it can't be known."""
+        """Name the library that reads Delta or Iceberg and its version, or None if unknown."""
         return None
 
     def close(self) -> None:  # noqa: B027
