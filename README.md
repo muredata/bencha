@@ -1,18 +1,18 @@
-# mure-bench
+# murebench
 
 Tiny query engine benchmarks.
 
 ## Install
 
 ```bash
-pip install "murebench[duckdb] @ git+https://github.com/muredata/mure-bench"
+pip install "murebench[duckdb] @ git+https://github.com/muredata/murebench"
 ```
 
 Extras: `duckdb`, `polars`, `spark`, `sail`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas, such as `murebench[duckdb,cloud]`.
 
 ## Benchmarks
 
-mure-bench supports these benchmarks:
+murebench supports these benchmarks:
 
 - **TPC-H**: 22 queries
 - **TPC-DS**: 99 queries
