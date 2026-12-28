@@ -1,7 +1,8 @@
 import os
 import platform as machine
+import warnings
 from collections.abc import Callable
-from contextlib import closing
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
@@ -13,7 +14,7 @@ from . import queries
 from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
 from .digest import digest
-from .engines import ENGINES
+from .engines import ENGINES, Engine
 from .results import QueryResult, RunResult, open_folder, save
 
 
@@ -55,7 +56,7 @@ def run(
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     # All the tables are made together, so any of them will do.
     table_version = format_version(next(iter(tables.values())), format)
-    with closing(ENGINES[platform]()) as engine:
+    with _closing(ENGINES[platform]()) as engine:
         for name, location in tables.items():
             engine.register(name, location, format)
         # Every engine reads Parquet on its own.
@@ -89,6 +90,18 @@ def run(
     )
     save(result, *folder)
     return result
+
+
+@contextmanager
+def _closing(engine: Engine):
+    """Close the engine. One that crashed can't close, but its result still counts."""
+    try:
+        yield engine
+    finally:
+        try:
+            engine.close()
+        except Exception as error:
+            warnings.warn(f"The engine did not close: {error}", stacklevel=4)
 
 
 def _measure(engine, number: int, parts: list[str], iterations: int) -> QueryResult:

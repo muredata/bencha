@@ -68,9 +68,18 @@ class Spark(SparkSQL):
         super().register(name, location, format)
 
     def query(self, sql: str) -> list[tuple]:
-        if self.storage:
-            self.storage.renew()  # a few milliseconds
-        return super().query(sql)
+        from py4j.protocol import Py4JError, Py4JJavaError
+
+        try:
+            if self.storage:
+                self.storage.renew()  # a few milliseconds
+            return super().query(sql)
+        except Py4JJavaError:
+            raise  # an answer from Java, so it still runs
+        except (Py4JError, OSError) as error:
+            if not self.owned:
+                raise  # A platform can also refuse some calls.
+            raise RuntimeError("Java stopped, often for lack of memory") from error
 
     def _sign_in(self, location: str) -> None:
         """Pass on the keys, because a running session doesn't see variables set after its start."""
