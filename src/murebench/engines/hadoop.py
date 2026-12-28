@@ -72,10 +72,10 @@ class CloudStorage:
             system.setProperty("aws.sessionToken", keys.token or "")
 
     def close(self) -> None:
-        # Hadoop would reuse the connection with its credentials in the next session.
-        self.session._jvm.org.apache.hadoop.fs.FileSystem.closeAll()
         if self.tokens:
             self.tokens.close()
+        # Hadoop would reuse the connection with its credentials in the next session.
+        self.session._jvm.org.apache.hadoop.fs.FileSystem.closeAll()
 
 
 class TokenServer:
