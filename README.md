@@ -7,6 +7,7 @@ A tiny benchmarking toolbox for query engines.
 | | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|---|
 | **OSS engines** | | | |
+| [`datafusion`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf1] | ✓ [sf1] | ✓ |
 | [`duckdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`polars`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`quixote`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf1] | ✓ [sf1] | ✓ |
@@ -17,7 +18,7 @@ A tiny benchmarking toolbox for query engines.
 | [`emr_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`fabric_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
-Note: tested with snappy Parquet on `abfss://` (`s3://` for EMR, a local disk for Quixote), TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd and larger scales.
+Note: tested with snappy Parquet on `abfss://` (`s3://` for EMR, a local disk for DataFusion and Quixote), TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd and larger scales.
 
 ## Usage
 
