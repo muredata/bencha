@@ -8,8 +8,6 @@ Tiny query engine benchmarks.
 - **TPC-DS**: 99 queries
 - **ClickBench**: 43 queries
 
-Each one runs on Parquet, Delta and Iceberg, except Iceberg on Databricks.
-
 ## Engines
 
 | Engine | TPC-H | TPC-DS | ClickBench |
@@ -21,8 +19,6 @@ Each one runs on Parquet, Delta and Iceberg, except Iceberg on Databricks.
 | `fabric_spark` | ✓ [sf10] | | |
 | `databricks_spark` | ✓ [sf10] | | |
 | `emr_spark` | | | |
-
-`fabric_spark` and `databricks_spark` run inside a notebook, and `emr_spark` inside [an EMR job](examples/emr_job.py).
 
 ## Usage
 
@@ -47,8 +43,6 @@ The [reference](docs/reference.md) has all the options, paths and credentials.
 pip install "murebench[duckdb] @ git+https://github.com/muredata/murebench"
 murebench run --platform duckdb --benchmark tpch --scale 1
 ```
-
-The first run creates the data. Then it prints the time of each query and saves the result:
 
 ```
     1    0.091s  4 rows

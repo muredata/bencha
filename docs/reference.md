@@ -8,9 +8,15 @@ Extras: `duckdb`, `polars`, `spark`, `sail`, `cloud` (for `s3://` and `abfss://`
 pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench"
 ```
 
+## Engines
+
+`fabric_spark` and `databricks_spark` run inside a notebook, and `emr_spark` inside [an EMR job](../examples/emr_job.py).
+
 ## Data
 
-[tpcgen-cli](https://github.com/datafusion-contrib/tpcgen-rs), written in Rust, generates TPC-H and TPC-DS. ClickBench is downloaded from ClickHouse, always in full.
+`--format` is `parquet` (default), `delta` or `iceberg`. `databricks_spark` doesn't read `iceberg`.
+
+[tpcgen-cli](https://github.com/datafusion-contrib/tpcgen-rs) generates TPC-H and TPC-DS at any `--scale`. ClickBench is downloaded from ClickHouse in full.
 
 `--data` chooses where the tables go, and later runs reuse them:
 
@@ -55,8 +61,6 @@ murebench.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16
 - **Sail**: its own settings, such as `execution.batch_size`, not those of Spark
 - **Polars**: none
 
-Spark and Sail can ignore a misspelled name without an error.
-
 ## Results
 
 Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It goes to `~/.murebench/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
@@ -72,15 +76,9 @@ murebench results ./results
 - the versions and settings that differ
 - the queries that returned different row counts or values
 
-Different values mean that two engines disagree, not which one is right. Values are compared with 5 digits and at most 2 decimals, and whole numbers in full.
-
 ## Credentials
 
-For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az login` or environment variables:
+For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az login`, the managed identity of an Azure VM or environment variables:
 
 - **S3**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
 - **Azure**: `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`
-
-On an Azure VM, it also uses the managed identity.
-
-`spark` downloads the Hadoop connector for `s3://` (about 600 MB) or `abfss://` the first time.
