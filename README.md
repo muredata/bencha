@@ -68,7 +68,7 @@ For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az log
 
 On an Azure VM, it also uses the managed identity.
 
-`spark` downloads the Hadoop connector for `s3://` (about 600 MB) or `abfss://` the first time. For Azure without a key, it needs a storage account with hierarchical namespace and a role such as Storage Blob Data Reader on the whole account, not only on the container. It can't read OneLake.
+`spark` downloads the Hadoop connector for `s3://` (about 600 MB) or `abfss://` the first time.
 
 ## Getting started
 

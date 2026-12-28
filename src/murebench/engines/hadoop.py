@@ -1,8 +1,13 @@
 """Cloud storage for the Spark that murebench starts, which comes without Hadoop's connectors."""
 
+import json
+import secrets
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from urllib.parse import urlsplit
 
-from ..credentials import aws_credentials, aws_region, azure_key, azure_sas
+from ..credentials import aws_credentials, aws_region, azure_key, azure_token
 
 CONNECTORS = {
     "s3": ("hadoop-aws", "org.apache.hadoop.fs.s3a.S3AFileSystem"),
@@ -19,6 +24,7 @@ class CloudStorage:
     def __init__(self, session, location: str):
         self.session = session
         self.credentials = None  # the ones for S3, which can expire during a run
+        self.tokens: TokenServer | None = None  # the ones for Azure
         url = urlsplit(location)
         self._add_connector(url.scheme)
         if url.scheme == "s3":
@@ -47,11 +53,14 @@ class CloudStorage:
         if key := azure_key(location):
             self.session.conf.set(f"fs.azure.account.key.{host}", key)
             return
-        # The connector can't take a token, only a signature made with it.
-        self.session.conf.set(f"fs.azure.sas.fixed.token.{host}", azure_sas(location))
-        self.session.conf.set(f"fs.azure.account.auth.type.{host}", "SAS")
-        # Finding this out needs access to the root. These signatures only work when it is true.
-        self.session.conf.set(f"fs.azure.account.hns.enabled.{host}", "true")
+        # The connector can't take a token, but it can ask for one as if it were on an Azure VM.
+        self.tokens = TokenServer()
+        for name, value in (
+            ("auth.type", "OAuth"),
+            ("oauth.provider.type", "org.apache.hadoop.fs.azurebfs.oauth2.MsiTokenProvider"),
+            ("oauth2.msi.endpoint", self.tokens.url),
+        ):
+            self.session.conf.set(f"fs.azure.account.{name}.{host}", value)
 
     def renew(self) -> None:
         """Pass on the current AWS keys. Those of aws login last 15 minutes."""
@@ -65,3 +74,40 @@ class CloudStorage:
     def close(self) -> None:
         # Hadoop would reuse the connection with its credentials in the next session.
         self.session._jvm.org.apache.hadoop.fs.FileSystem.closeAll()
+        if self.tokens:
+            self.tokens.close()
+
+
+class TokenServer:
+    """Gives the Azure tokens of any sign-in to the connector, which asks again as they expire.
+
+    It only listens on this machine, at an address that other users can't guess.
+    """
+
+    def __init__(self):
+        azure_token()  # Fail here if there is no sign-in, because the connector would keep trying.
+        path = f"/{secrets.token_urlsafe()}"
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if urlsplit(self.path).path != path:
+                    return self.send_error(404)
+                # azure_token also keeps each token for ten minutes.
+                answer = {"access_token": azure_token(), "expires_on": int(time.time()) + 600}
+                body = json.dumps(answer).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass  # The default prints every request.
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}{path}"
+        Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()

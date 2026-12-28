@@ -8,7 +8,6 @@ identity of an Azure VM.
 
 import os
 import time
-from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from urllib.parse import urlsplit
 
@@ -62,33 +61,6 @@ def azure_key(location: str) -> str | None:
     if os.environ.get("AZURE_STORAGE_ACCOUNT_NAME") == azure_account(location):
         return os.environ.get("AZURE_STORAGE_ACCOUNT_KEY")
     return None
-
-
-def azure_sas(location: str) -> str:
-    """A signature to read the container for a day, for libraries that can't take a token."""
-    from azure.identity import DefaultAzureCredential
-    from azure.storage.blob import (
-        BlobServiceClient,
-        ContainerSasPermissions,
-        generate_container_sas,
-    )
-
-    url = urlsplit(location)
-    if url.hostname.startswith("onelake."):
-        raise ValueError("OneLake has no signatures for a whole workspace, which spark needs")
-    now = datetime.now(timezone.utc)
-    end = now + timedelta(days=1)
-    host = url.hostname.replace(".dfs.", ".blob.")
-    with BlobServiceClient(f"https://{host}", DefaultAzureCredential()) as service:
-        # Starting in the past allows for clocks that differ.
-        key = service.get_user_delegation_key(now - timedelta(minutes=15), end)
-    return generate_container_sas(
-        azure_account(location),
-        url.username,
-        user_delegation_key=key,
-        permission=ContainerSasPermissions(read=True, list=True, execute=True),
-        expiry=end,
-    )
 
 
 def azure_token() -> str:
