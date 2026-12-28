@@ -22,7 +22,7 @@ Each one runs on Parquet, Delta and Iceberg, except Iceberg on Databricks.
 | `databricks_spark` | | | |
 | `emr_spark` | | | |
 
-`fabric_spark` and `databricks_spark` run inside a notebook, and `emr_spark` inside [an EMR job](examples/emr_job.py).
+`fabric_spark`, `databricks_spark` and `emr_spark` run inside their platform, as a job with [spark_job.py](examples/spark_job.py). The first two also run in a notebook.
 
 ## Data generation
 
