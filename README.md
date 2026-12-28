@@ -2,13 +2,13 @@
 
 A tiny benchmarking toolbox for query engines.
 
-## Benchmarks
+### Benchmarks
 
 - **TPC-H**: 22 queries
 - **TPC-DS**: 99 queries
 - **ClickBench**: 43 queries
 
-## Engines
+### Engines
 
 | Engine | TPC-H | TPC-DS | ClickBench |
 |---|---|---|---|
