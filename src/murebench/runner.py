@@ -3,7 +3,7 @@ import platform as machine
 import warnings
 from collections.abc import Callable
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 from statistics import median
@@ -74,7 +74,7 @@ def run(
             if on_query:
                 on_query(measured[-1])
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     result = RunResult(
         id=f"{platform}-{benchmark}-sf{scale:g}-{format}-{now:%Y%m%dT%H%M%S}-{uuid4().hex[:4]}",
         platform=platform,

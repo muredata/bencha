@@ -6,6 +6,7 @@ from .duckdb import DuckDB
 from .emr_spark import EmrSpark
 from .fabric_spark import FabricSpark
 from .polars import Polars
+from .quixote import Quixote
 from .sail import Sail
 from .spark import Spark
 
@@ -14,6 +15,7 @@ ENGINES: dict[str, type[Engine]] = {
     "polars": Polars,
     "spark": Spark,
     "sail": Sail,
+    "quixote": Quixote,
     "fabric_spark": FabricSpark,
     "databricks_spark": DatabricksSpark,
     "emr_spark": EmrSpark,
