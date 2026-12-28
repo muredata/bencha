@@ -215,6 +215,8 @@ def test_databricks_spark_reads_volumes_and_records_its_settings(platform_sessio
     engine = ENGINES["databricks_spark"]()
     assert (engine.version, engine.runtime_version) == ("4.1.1.5.5", "18.0")
     assert "PHOTON" in engine.settings.values()
+    platform_session._jvm.io.delta.package.VERSION.return_value = "1.1.0"
+    assert engine.reader("delta") is None
     engine.register("orders", "/Volumes/main/bench/tpch/orders", "delta")
     load = platform_session.read.format.return_value.load
     load.assert_called_with("/Volumes/main/bench/tpch/orders")
