@@ -1,0 +1,85 @@
+# Reference
+
+## Install
+
+Extras: `duckdb`, `polars`, `spark`, `sail`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
+
+```bash
+pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench"
+```
+
+## Engines
+
+`fabric_spark`, `databricks_spark` and `emr_spark` run on their platform, as a Spark job. [spark_job.py](../examples/spark_job.py) is the script for all three and explains how to submit it. `fabric_spark` and `databricks_spark` also run in a notebook.
+
+## Data
+
+`--format` is `parquet` (default), `delta` or `iceberg`. `databricks_spark` doesn't read `iceberg`.
+
+[tpcgen-cli](https://github.com/datafusion-contrib/tpcgen-rs) generates TPC-H and TPC-DS at any `--scale`. ClickBench is downloaded from ClickHouse in full.
+
+`--data` chooses where the tables go, and later runs reuse them:
+
+| Where | Path |
+|---|---|
+| Local | `./data/tpch_sf1` |
+| Fabric notebook | `/lakehouse/default/Tables/tpch_sf1` or `/lakehouse/default/Files/tpch_sf1` |
+| Fabric notebook or job | `abfss://workspace@onelake.dfs.fabric.microsoft.com/name.Lakehouse/Files/tpch_sf1` |
+| Databricks | `/Volumes/main/bench/tpch_sf1` |
+| Azure | `abfss://container@account.dfs.core.windows.net/tpch_sf1` |
+| Amazon S3 | `s3://bucket/tpch_sf1` |
+
+TPC-H and TPC-DS have options for the Parquet files. Give `run` the same ones to use that data:
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--row-group-mb` | Size of the row groups before compression | 128 |
+| `--files` | Files per table | Files of about 128 MB |
+| `--compression` | `snappy` or `zstd` | `snappy` |
+
+```bash
+murebench generate --benchmark tpch --scale 100 --row-group-mb 256 --files 16 --compression zstd
+```
+
+## Engine settings
+
+`--config` takes `name=value`, or a JSON file or URL. Repeat it to add more. The last value wins:
+
+```bash
+murebench run --platform duckdb --benchmark tpch --config threads=4 --config memory_limit=8GB
+murebench run --platform spark --benchmark tpch --config spark.json --config spark.driver.memory=28g
+```
+
+In a notebook, it is a dictionary or the path of the file:
+
+```python
+murebench.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
+```
+
+- **DuckDB**: its [configuration options](https://duckdb.org/docs/stable/configuration/overview)
+- **Spark**: any Spark setting. `spark` gets 60% of the machine's memory by default, between 4 and 31 GB.
+- **Fabric, Databricks and EMR**: only what a running session can change, and it is put back after the run. Set the rest, such as executor memory, where the session starts.
+- **Sail**: its own settings, such as `execution.batch_size`, not those of Spark
+- **Polars**: none
+
+## Results
+
+Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It goes to `~/.murebench/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
+
+```bash
+murebench run --platform duckdb --benchmark tpch --output ./results
+murebench results ./results
+```
+
+`compare` takes the id, path or URL of two results, or the start of one if only one result matches. It shows:
+
+- the times of each query
+- the versions and settings that differ
+- the queries that returned different row counts or values
+
+## Credentials
+
+For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az login`, the managed identity of an Azure VM or environment variables:
+
+- **S3**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
+- **Azure**: `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`
