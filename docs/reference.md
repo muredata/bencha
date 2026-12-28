@@ -2,7 +2,7 @@
 
 ## Install
 
-Extras: `duckdb`, `chdb`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
+Extras: `duckdb`, `chdb`, `datafusion`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
 
 ```bash
 pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench"
@@ -14,7 +14,7 @@ pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench
 
 ## Data
 
-`--format` is `parquet` (default), `delta` or `iceberg`. `databricks_spark` doesn't read `iceberg`, and `quixote` only reads `parquet`, from a local or mounted folder.
+`--format` is `parquet` (default), `delta` or `iceberg`. `databricks_spark` doesn't read `iceberg`. `datafusion` only reads `parquet`, and `quixote` only reads `parquet`, from a local or mounted folder.
 
 [tpcgen-cli](https://github.com/datafusion-contrib/tpcgen-rs) generates TPC-H and TPC-DS at any `--scale`. ClickBench is downloaded from ClickHouse in full.
 
@@ -61,6 +61,7 @@ murebench.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16
 - **Spark**: any Spark setting. `spark` gets 60% of the machine's memory by default, between 4 and 31 GB.
 - **Fabric, Databricks and EMR**: only what a running session can change, and it is put back after the run. Set the rest, such as executor memory, where the session starts.
 - **Sail**: its own settings, such as `execution.batch_size`, not those of Spark
+- **DataFusion**: its [settings](https://datafusion.apache.org/user-guide/configs.html) by their full name, such as `datafusion.execution.target_partitions` or `datafusion.runtime.memory_limit`
 - **Quixote**: `cpu_threads`, `memory_limit`, `query_memory_limit` and the other options of its `Runtime`. Sizes are in `MiB` or `GiB`. A query gets three quarters of `memory_limit` by default.
 - **Polars**: none
 

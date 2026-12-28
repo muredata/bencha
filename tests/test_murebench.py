@@ -173,6 +173,7 @@ def test_compare_tells_the_config_that_differs(tmp_path, capsys):
         ("duckdb", "threads=many", "DuckDB refused.*many"),
         ("chdb", "thrads=2", "chDB refused.*thrads"),
         ("polars", "threads=2", "polars takes no config"),
+        ("datafusion", "threads=2", "DataFusion refused threads"),
         ("sail", "spark.executor.memory=9g", "Sail refused.*executor"),
         ("quixote", "threads=2", "Quixote refused"),
         ("quixote", "memory_limit=8GB", "Quixote refused.*GiB"),
@@ -204,6 +205,13 @@ def test_sail_config():
     assert "], 3)" in plans[0]
     assert plans[0] != plans[1]
     assert "SAIL_EXECUTION__DEFAULT_PARALLELISM" not in os.environ
+
+
+def test_datafusion_config():
+    pytest.importorskip("datafusion")
+    setting = "datafusion.execution.target_partitions"
+    engine = ENGINES["datafusion"]({setting: "3"})
+    assert engine.rows(engine.query(f"SHOW {setting}")) == [(setting, "3")]
 
 
 def test_tpch_query_11_fraction_follows_the_scale():
@@ -324,6 +332,44 @@ def test_engines_agree_on_the_values_of_tpch():
     pytest.importorskip("polars")
     first, second = (run(p, "tpch", SCALE, iterations=1) for p in ("duckdb", "polars"))
     assert all(query.same_values for query in compare(first, second).queries)
+
+
+@pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
+def test_run_datafusion(benchmark):
+    pytest.importorskip("datafusion")
+    pytest.importorskip("duckdb")
+    first, second = (run(p, benchmark, SCALE, iterations=1) for p in ("duckdb", "datafusion"))
+    assert [q.error for q in second.queries if q.error] == []
+    assert [q.query for q in compare(first, second).queries if not q.same_values] == []
+
+
+def test_datafusion_keeps_columns_with_the_same_name_and_refuses_other_formats():
+    pytest.importorskip("datafusion")
+    engine = ENGINES["datafusion"]()
+    answer = engine.query("SELECT a.x, b.x FROM (SELECT 1 x) a, (SELECT 2 x) b")
+    assert engine.rows(answer) == [(1, 2)]
+    with pytest.raises(ValueError, match="only reads parquet"):
+        engine.register("t", "/t", "delta")
+
+
+def test_datafusion_renews_the_keys_of_s3(monkeypatch):
+    pytest.importorskip("datafusion")
+    from botocore.credentials import ReadOnlyCredentials
+
+    from murebench.engines import datafusion
+
+    credentials = MagicMock()
+    credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "old")
+    monkeypatch.setattr(datafusion, "aws_credentials", lambda: credentials)
+    engine = ENGINES["datafusion"]()
+    engine.context = MagicMock()
+    engine.register("orders", "s3://bucket/orders", "parquet")
+    engine.query("SELECT 1")
+    assert engine.context.register_object_store.call_count == 1
+    credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "new")
+    engine.query("SELECT 1")
+    engine.query("SELECT 1")
+    assert engine.context.register_object_store.call_count == 2
 
 
 @pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
@@ -758,6 +804,12 @@ def test_spark_reads_s3(bucket, monkeypatch, format):
     monkeypatch.setattr(ENGINES["spark"], "start", start_with_endpoint)
     data = f"{bucket}/data/{format}"
     outcome = run("spark", "tpch", SCALE, format, only=[1, 3, 6], iterations=1, data=data)
+    assert [q.error for q in outcome.queries if q.error] == []
+
+
+def test_datafusion_reads_s3(bucket):
+    pytest.importorskip("datafusion")
+    outcome = run("datafusion", "tpch", SCALE, iterations=1, data=f"{bucket}/data/parquet")
     assert [q.error for q in outcome.queries if q.error] == []
 
 
