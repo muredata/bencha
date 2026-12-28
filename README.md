@@ -2,6 +2,14 @@
 
 Tiny query engine benchmarks.
 
+## Install
+
+```bash
+pip install "murebench[duckdb] @ git+https://github.com/muredata/mure-bench"
+```
+
+Extras: `duckdb`, `polars`, `spark`, `sail`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas, such as `murebench[duckdb,cloud]`.
+
 ## Benchmarks
 
 mure-bench supports these benchmarks:
@@ -41,7 +49,11 @@ murebench generate --benchmark tpch --scale 1 --format delta --data abfss://cont
 murebench generate --benchmark tpch --scale 1 --format delta --data s3://bucket/tpch_sf1
 ```
 
-Storage paths need `pip install "murebench[cloud]"`. Keys never go in the command. murebench uses the credentials of the environment:
+## Credentials
 
-- **S3**: the usual AWS ones, such as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or a profile.
-- **Azure**: `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_ACCOUNT_KEY` if they are set for that account. Otherwise the identity of the Fabric notebook, or `az login`.
+For `s3://` and `abfss://`, murebench uses `aws configure`, `az login` or environment variables.
+
+Supported environment variables:
+
+- **S3**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
+- **Azure**: `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`
