@@ -37,7 +37,8 @@ def add_iceberg(root: Path, tables: dict[str, Path]) -> dict[str, str]:
         for name, path in tables.items():
             files = sorted(path.glob("*.parquet"))
             table = catalog.create_table(f"_iceberg.{name}", schema=pq.read_schema(files[0]))
-            table.add_files([file.as_uri() for file in files])
+            # Spark in Fabric needs the scheme. Not as_uri, because readers don't undo its escapes.
+            table.add_files([f"file://{file}" for file in files])
             locations[name] = table.metadata_location
         index.write_text(json.dumps(locations, indent=2))
     return json.loads(index.read_text())
