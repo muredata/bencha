@@ -14,11 +14,11 @@ Each one runs on Parquet, Delta and Iceberg, except Iceberg on Databricks.
 
 | Engine | TPC-H | TPC-DS | ClickBench |
 |---|---|---|---|
-| `duckdb` | ✓ | | |
-| `polars` | ✓ | | |
+| `duckdb` | ✓ [SF 10] | | |
+| `polars` | ✓ [SF 10] | | |
 | `spark` | | | |
-| `sail` | ✓ | | |
-| `fabric_spark` | ✓ | | |
+| `sail` | ✓ [SF 10] | | |
+| `fabric_spark` | ✓ [SF 10] | | |
 | `databricks_spark` | | | |
 | `emr_spark` | | | |
 
