@@ -28,6 +28,7 @@ def _parser() -> argparse.ArgumentParser:
     data.add_argument("--benchmark", required=True, choices=BENCHMARKS)
     data.add_argument("--scale", type=float, default=1, help="1 is about 1 GB for TPC (default 1)")
     data.add_argument("--format", default="parquet", choices=FORMATS)
+    data.add_argument("--data", help="folder for the tables, reused if it already has them")
 
     runs = commands.add_parser("run", parents=[data], help="run a benchmark")
     runs.add_argument("--platform", required=True, choices=ENGINES)
@@ -71,6 +72,7 @@ def _run(args) -> int:
         args.iterations,
         on_query=show,
         output=args.output,
+        data=args.data,
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
     print(f"saved {join(args.output, result.id + '.json') if args.output else result.id}")
@@ -78,7 +80,7 @@ def _run(args) -> int:
 
 
 def _generate(args) -> int:
-    for name, location in generate(args.benchmark, args.scale, args.format).items():
+    for name, location in generate(args.benchmark, args.scale, args.format, args.data).items():
         print(f"{name}\t{location}")
     return 0
 
