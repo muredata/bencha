@@ -20,6 +20,17 @@ murebench supports these benchmarks:
 
 Each one runs on Parquet, Delta and Iceberg.
 
+## Engines
+
+| Engine | TPC-H | TPC-DS | ClickBench |
+|---|---|---|---|
+| `duckdb` | | | |
+| `polars` | | | |
+| `spark` | | | |
+| `sail` | | | |
+| `fabric_spark` | | | |
+| `databricks_spark` | | | |
+
 ## Data generation
 
 TPC-H and TPC-DS data is generated with [tpcgen-cli](https://github.com/datafusion-contrib/tpcgen-rs), written in Rust. ClickBench data is downloaded from ClickHouse, always in full, so `--scale` is ignored.
