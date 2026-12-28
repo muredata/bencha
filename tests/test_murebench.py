@@ -173,6 +173,8 @@ def test_compare_tells_the_config_that_differs(tmp_path, capsys):
         ("duckdb", "threads=many", "DuckDB refused.*many"),
         ("polars", "threads=2", "polars takes no config"),
         ("sail", "spark.executor.memory=9g", "Sail refused.*executor"),
+        ("quixote", "threads=2", "Quixote refused"),
+        ("quixote", "memory_limit=8GB", "Quixote refused.*GiB"),
     ],
 )
 def test_a_bad_config_fails_before_the_data(monkeypatch, platform, config, error):
@@ -317,6 +319,25 @@ def test_run_sail(benchmark, format):
     # At this scale, TPC-DS query 12 divides by zero. Spark refuses that too.
     expected = [12] if benchmark == "tpcds" else []
     assert [q.query for q in outcome.queries if q.error] == expected
+
+
+@pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
+def test_quixote_agrees_with_duckdb(benchmark):
+    pytest.importorskip("duckdb")
+    pytest.importorskip("quixote")
+    first, second = (run(p, benchmark, SCALE, iterations=1) for p in ("duckdb", "quixote"))
+    assert all(query.same_values for query in compare(first, second).queries)
+
+
+def test_quixote_only_reads_local_parquet():
+    pytest.importorskip("quixote")
+    engine = ENGINES["quixote"]({"cpu_threads": "2", "query_memory_limit": "1GiB"})
+    assert (engine.runtime.cpu_threads, engine.session.query_memory_limit) == (2, 1 << 30)
+    with pytest.raises(ValueError, match="only reads parquet"):
+        engine.register("t", "/data/t", "delta")
+    with pytest.raises(ValueError, match="mounted folders"):
+        engine.register("t", "s3://bucket/t", "parquet")
+    engine.close()
 
 
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
