@@ -2,9 +2,9 @@ import logging
 import os
 from urllib.parse import urlsplit
 
+from ..spark_storage import CloudStorage
 from ..storage import azure_key, is_url
 from .base import Engine
-from .hadoop import CloudStorage
 
 MEMORY = "spark.driver.memory"
 
