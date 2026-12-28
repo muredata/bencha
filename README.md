@@ -18,7 +18,7 @@ Tiny query engine benchmarks.
 | `sail` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `fabric_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `databricks_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
-| `emr_spark` | | | |
+| `emr_spark` | ✓ [sf10] | ✓ [sf10] | |
 
 ## Usage
 
