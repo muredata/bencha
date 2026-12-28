@@ -8,7 +8,8 @@ import json
 
 import pyarrow.parquet as pq
 
-from ..storage import aws_login, filesystem, iceberg_options, is_url, options
+from ..credentials import aws_login
+from ..storage import filesystem, iceberg_options, is_url, options
 
 FORMATS = ("parquet", "delta", "iceberg")
 

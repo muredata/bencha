@@ -1,6 +1,7 @@
 import os
 import platform as machine
 from collections.abc import Callable
+from contextlib import closing
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
@@ -48,18 +49,16 @@ def run(
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     # All the tables are made together, so any of them will do.
     table_version = format_version(next(iter(tables.values())), format)
-    engine = ENGINES[platform]()
-    try:
+    with closing(ENGINES[platform]()) as engine:
         for name, location in tables.items():
             engine.register(name, location, format)
-        reader = engine.reader(format)
+        # Every engine reads Parquet on its own.
+        reader = None if format == "parquet" else engine.reader(format)
         measured = []
         for number, parts in statements.items():
             measured.append(_measure(engine, number, parts, iterations))
             if on_query:
                 on_query(measured[-1])
-    finally:
-        engine.close()
 
     now = datetime.now(timezone.utc)
     result = RunResult(

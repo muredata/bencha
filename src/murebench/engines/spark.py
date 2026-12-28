@@ -2,7 +2,8 @@ import logging
 import os
 from urllib.parse import urlsplit
 
-from ..storage import azure_key, is_url
+from ..credentials import azure_key
+from ..storage import is_url
 from .base import Engine
 
 
@@ -81,11 +82,9 @@ class Spark(SparkSQL):
             jvm = self.session._jvm
             if format == "delta":
                 return f"delta-spark {jvm.io.delta.package.VERSION()}"
-            if format == "iceberg":
-                return f"iceberg-spark {jvm.org.apache.iceberg.IcebergBuild.version()}"
+            return f"iceberg-spark {jvm.org.apache.iceberg.IcebergBuild.version()}"
         except Exception:
-            pass  # A platform can have its own build, or no JVM access. The run matters more.
-        return None
+            return None  # A platform can have its own build, or no JVM access.
 
     def close(self) -> None:
         if self.owned:

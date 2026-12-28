@@ -1,6 +1,7 @@
 import os
 
-from ..storage import aws_login, options
+from ..credentials import aws_login
+from ..storage import options
 from .spark import SparkSQL
 
 

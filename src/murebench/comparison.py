@@ -40,14 +40,14 @@ def compare(first: RunResult, second: RunResult) -> Comparison:
 
 def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple[str | None, str | None]]:
     """Compare only the versions of what both runs share, because the others always differ."""
-    fields = []
-    if a.platform == b.platform:
-        fields += ["engine_version", "runtime_version"]
-    if a.format == b.format:
-        fields += ["format_version"]
-    if a.platform == b.platform and a.format == b.format:
-        fields += ["reader"]
-    pairs = {name: (getattr(a, name), getattr(b, name)) for name in fields}
+    same_platform, same_format = a.platform == b.platform, a.format == b.format
+    shared = {
+        "engine_version": same_platform,
+        "runtime_version": same_platform,
+        "format_version": same_format,
+        "reader": same_platform and same_format,
+    }
+    pairs = {name: (getattr(a, name), getattr(b, name)) for name in shared if shared[name]}
     return {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}
 
 
