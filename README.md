@@ -2,15 +2,9 @@
 
 A tiny benchmarking toolbox for query engines.
 
-### Benchmarks
-
-- **[TPC-H](https://www.tpc.org/tpch/)**: 22 queries, data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs)
-- **[TPC-DS](https://www.tpc.org/tpcds/)**: 99 queries, data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs)
-- **[ClickBench](https://github.com/ClickHouse/ClickBench)**: 43 queries
-
 ### Engines
 
-| Engine | TPC-H | TPC-DS | ClickBench |
+| Engine | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|---|
 | [`duckdb`](https://github.com/duckdb/duckdb) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`polars`](https://github.com/pola-rs/polars) | ✓ [sf10] | ✓ [sf10] | ✓ |
@@ -20,7 +14,7 @@ A tiny benchmarking toolbox for query engines.
 | [`databricks_spark`](https://docs.databricks.com/aws/en/release-notes/runtime/) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`emr_spark`](https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
-Note: tested with snappy Parquet. Pending: Delta, Iceberg, zstd and larger scales.
+Note: tested with snappy Parquet, TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd and larger scales.
 
 ### Usage
 
