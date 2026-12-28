@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sized
 
 
 class Engine(ABC):
@@ -14,8 +15,12 @@ class Engine(ABC):
         """Make the table at location available to queries under this name."""
 
     @abstractmethod
-    def query(self, sql: str) -> int:
-        """Run the query, fetch the full answer and return its number of rows."""
+    def query(self, sql: str) -> Sized:
+        """Run the query and return the full answer. This is what gets timed."""
+
+    def rows(self, answer: Sized) -> list[tuple]:
+        """Return the rows of an answer. Engines that answer with rows can leave this out."""
+        return answer
 
     def reader(self, format: str) -> str | None:
         """Name the library that reads Delta or Iceberg and its version, or None if unknown."""

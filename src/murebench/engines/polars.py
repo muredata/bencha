@@ -41,5 +41,8 @@ class Polars(Engine):
             library = "polars-iceberg" if find_spec("polars_iceberg") else "pyiceberg"
         return f"{library} {version(library)}"
 
-    def query(self, sql: str) -> int:
-        return self.context.execute(sql).collect().height
+    def query(self, sql: str):
+        return self.context.execute(sql).collect()
+
+    def rows(self, answer) -> list[tuple]:
+        return answer.rows()

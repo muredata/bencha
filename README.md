@@ -59,6 +59,8 @@ murebench results ./results
 murebench compare ./results/first.json ./results/second.json
 ```
 
+`compare` also tells which queries returned different row counts or values. It shows that two engines disagree, not which one is right. Values are compared with 5 digits and at most 2 decimals, and whole numbers in full.
+
 ## Credentials
 
 For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az login` or environment variables:

@@ -113,10 +113,18 @@ def _compare(args) -> int:
         print()
     print(f"{'query':>5} {'A':>9} {'B':>9} {'B/A':>7}")
     for row in comparison.queries:
-        note = "  different row counts" if row.same_rows is False else ""
+        note = ""
+        if row.same_rows is False:
+            note = "  different row counts"
+        elif row.same_values is False:
+            note = "  different values"
         print(_line(row.query, row.first, row.second) + note)
     print(_line("total", comparison.first_total, comparison.second_total))
     print(f"\nThe total covers the {comparison.compared} queries that both runs finished.")
+    if any(row.same_values is False for row in comparison.queries):
+        print("Different values can be fine: engines round halves and pick tied rows their own way.")
+    if any(row.same_rows and row.same_values is None for row in comparison.queries):
+        print("Some values were not compared, because an older result doesn't have them.")
     return 0
 
 
