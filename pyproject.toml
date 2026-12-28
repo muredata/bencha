@@ -17,6 +17,12 @@ license-files = [
     "src/murebench/benchmarks/sql/EULA.txt",
     "src/murebench/benchmarks/sql/NOTICE.txt",
 ]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Topic :: Database",
+    "Topic :: System :: Benchmark",
+]
 requires-python = ">=3.10"
 dependencies = [
     "fsspec>=2023.10",
