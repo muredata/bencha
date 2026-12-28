@@ -1,6 +1,8 @@
 import json
 import os
 import shutil
+import subprocess
+import sys
 from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
@@ -336,6 +338,28 @@ def test_spark_memory_follows_the_machine(monkeypatch, machine, memory):
     sizes = {"SC_PHYS_PAGES": machine * 2**18, "SC_PAGE_SIZE": 4096}
     monkeypatch.setattr(os, "sysconf", sizes.get, raising=False)
     assert _default_memory() == memory
+
+
+@pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
+def test_a_spark_crash_keeps_the_finished_queries(tmp_path):
+    pytest.importorskip("pyspark")
+    # In another process, because this one can't start Java again.
+    script = f"""
+from pyspark import SparkContext
+from murebench import run
+
+def crash(query):
+    if query.query == 1:
+        SparkContext._gateway.proc.kill()
+
+output = {str(tmp_path)!r}
+run("spark", "tpch", {SCALE}, only=[1, 3, 6], iterations=1, on_query=crash, output=output)
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)
+    [file] = tmp_path.iterdir()
+    first, *others = load_result(file).queries
+    assert first.error is None
+    assert ["Java stopped" in query.error for query in others] == [True, True]
 
 
 def test_spark_without_jvm_access_has_an_unknown_reader(platform_session):
