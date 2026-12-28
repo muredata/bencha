@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "murebench"
 version = "0.0.1"
-description = "Tiny query engine benchmarks: TPC-H, TPC-DS and ClickBench on DuckDB, Polars, Spark and Sail"
+description = "A tiny benchmarking toolbox for query engines."
 readme = "README.md"
 # The code is MIT. The queries in benchmarks/sql are under the licences of the TPC and ClickBench.
 license = "MIT AND LicenseRef-TPC-EULA AND CC-BY-NC-SA-4.0"
