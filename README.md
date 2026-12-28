@@ -9,13 +9,13 @@ A tiny benchmarking toolbox for query engines.
 | **OSS engines** | | | |
 | [`duckdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`polars`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`sail`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`quixote`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf1] | ✓ [sf1] | ✓ |
+| [`sail`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | **Vendor engines** | | | |
-| [`fabric_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`databricks_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`emr_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`fabric_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
 Note: tested with snappy Parquet on `abfss://` (`s3://` for EMR, a local disk for Quixote), TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd and larger scales.
 
