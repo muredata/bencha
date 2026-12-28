@@ -264,6 +264,26 @@ def test_clickbench_ignores_the_scale_with_a_warning(monkeypatch, tmp_path):
         generate("clickbench", data=tmp_path, files=4)
 
 
+@pytest.mark.parametrize("format", FORMATS)
+def test_clickbench_sums_do_not_overflow(monkeypatch, tmp_path, format):
+    def download(url, target):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        widths = pa.array([30_000] * 100_000, pa.int16())  # They add up to more than 32 bits.
+        pq.write_table(pa.table({"ResolutionWidth": widths}), target)
+        return target
+
+    pytest.importorskip("duckdb")
+    pytest.importorskip("polars")
+    monkeypatch.setattr(clickbench, "FILES", 1)
+    monkeypatch.setattr(clickbench, "download", download)
+    first, second = (
+        run(p, "clickbench", 1, format, [30], iterations=1, data=tmp_path)
+        for p in ("duckdb", "polars")
+    )
+    assert pq.read_schema(tmp_path / "hits" / "hits_0.parquet").types == [pa.int16()]
+    assert compare(first, second).queries[0].same_values
+
+
 def test_iceberg_metadata_is_built_once():
     first = generate("tpch", SCALE, "iceberg")
     assert generate("tpch", SCALE, "iceberg") == first
