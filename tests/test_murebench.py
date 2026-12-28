@@ -117,6 +117,16 @@ def test_run(platform, benchmark, format):
     assert load_result(outcome.id) == outcome
 
 
+@pytest.mark.parametrize("format", FORMATS)
+@pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
+def test_run_sail(benchmark, format):
+    pytest.importorskip("pysail")
+    outcome = run("sail", benchmark, SCALE, format, iterations=1)
+    # At this scale, TPC-DS query 12 divides by zero. Spark refuses that too.
+    expected = [12] if benchmark == "tpcds" else []
+    assert [q.query for q in outcome.queries if q.error] == expected
+
+
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
 @pytest.mark.parametrize("format", FORMATS)
 def test_run_spark(format):

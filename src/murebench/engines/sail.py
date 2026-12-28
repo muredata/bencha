@@ -1,0 +1,31 @@
+import os
+
+from .spark import Spark
+
+
+class Sail(Spark):
+    """LakeSail's Sail: Spark SQL on a Rust engine, through Spark Connect and without Java."""
+
+    def __init__(self):
+        import pysail
+        from pysail.spark import SparkConnectServer
+        from pyspark.sql.connect.session import SparkSession
+
+        # Failed queries are reported in the result. Without this Sail also logs its own activity.
+        os.environ.setdefault("RUST_LOG", "off")
+        self.version = pysail.__version__
+        self.server = SparkConnectServer()
+        self.server.start()
+        host, port = self.server.listening_address
+        # Always its own session, because an active one would run the queries on Spark.
+        self.session = SparkSession.builder.remote(f"sc://{host}:{port}").create()
+
+    def register(self, name: str, location: str, format: str) -> None:
+        # Sail takes the folder of an Iceberg table instead of its metadata file.
+        if format == "iceberg":
+            location = location.rpartition("/metadata/")[0]
+        super().register(name, location, format)
+
+    def close(self) -> None:
+        self.session.stop()
+        self.server.stop()

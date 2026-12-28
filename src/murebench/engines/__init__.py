@@ -5,12 +5,14 @@ from .databricks_spark import DatabricksSpark
 from .duckdb import DuckDB
 from .fabric_spark import FabricSpark
 from .polars import Polars
+from .sail import Sail
 from .spark import Spark
 
 ENGINES: dict[str, type[Engine]] = {
     "duckdb": DuckDB,
     "polars": Polars,
     "spark": Spark,
+    "sail": Sail,
     "fabric_spark": FabricSpark,
     "databricks_spark": DatabricksSpark,
 }
