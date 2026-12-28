@@ -341,6 +341,20 @@ def test_an_interrupted_run_never_looks_complete(tmp_path, monkeypatch):
         generate("tpch", SCALE, data=tmp_path)
 
 
+def test_duckdb_renews_the_keys_of_aws_login(monkeypatch):
+    pytest.importorskip("duckdb")
+    keys = iter("abc")
+    monkeypatch.setattr(
+        "murebench.engines.duckdb.aws_login",
+        lambda location: {"id": next(keys), "secret": "secret", "token": "token"},
+    )
+    engine = ENGINES["duckdb"]()
+    engine._sign_in("s3://bucket/orders")
+    engine.query("SELECT 1")
+    secrets = "SELECT secret_string FROM duckdb_secrets() WHERE provider = 'config'"
+    assert "key_id=b" in engine.connection.execute(secrets).fetchone()[0]
+
+
 @pytest.fixture(scope="module")
 def bucket():
     server = pytest.importorskip("moto.server").ThreadedMotoServer("localhost", 0, verbose=False)
@@ -379,6 +393,17 @@ def test_data_can_go_to_s3(bucket, monkeypatch, format):
         assert [q.error for q in outcome.queries if q.error] == []
     with pytest.raises(ValueError, match="already has other data"):
         generate("tpcds", SCALE, format, data)
+
+
+def test_output_can_go_to_s3(bucket, monkeypatch):
+    pytest.importorskip("duckdb")
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
+    outcome = run("duckdb", "tpch", SCALE, iterations=1, output=f"{bucket}/results")
+    assert load_result(f"{bucket}/results/{outcome.id}.json") == outcome
+    assert saved_results(f"{bucket}/results") == [f"{bucket}/results/{outcome.id}.json"]
+    with pytest.raises(ValueError, match="no bucket misspelled"):
+        run("duckdb", "tpch", SCALE, output="s3://misspelled/results")
+    assert not storage.filesystem(bucket).exists("misspelled")
 
 
 def test_data_refuses_other_urls():

@@ -1,6 +1,6 @@
 import os
 
-from ..storage import options
+from ..storage import aws_login, options
 from .spark import SparkSQL
 
 
@@ -15,6 +15,7 @@ class Sail(SparkSQL):
         # Failed queries are reported in the result. Without this Sail also logs its own activity.
         os.environ.setdefault("RUST_LOG", "off")
         self.version = pysail.__version__
+        self.login: dict[str, str] = {}
         self.server = SparkConnectServer()
         self.server.start()
         host, port = self.server.listening_address
@@ -25,11 +26,15 @@ class Sail(SparkSQL):
         # Sail takes the folder of an Iceberg table instead of its metadata file.
         if format == "iceberg":
             location = location.rpartition("/metadata/")[0]
-        # Sail reads the AWS and Azure variables, but has no other way to take a token.
+        # Sail reads the AWS and Azure variables, but has no other way to take keys or a token.
         if token := options(location).get("bearer_token"):
             os.environ["AZURE_STORAGE_TOKEN"] = token
+        self.login = aws_login(location)
+        os.environ.update(self.login)
         super().register(name, location, format)
 
     def close(self) -> None:
         self.session.stop()
         self.server.stop()
+        for name in self.login:  # They expire, and would hide the sign-in from the next run.
+            os.environ.pop(name, None)

@@ -8,7 +8,7 @@ import json
 
 import pyarrow.parquet as pq
 
-from ..storage import filesystem, iceberg_options, is_url, options
+from ..storage import aws_login, filesystem, iceberg_options, is_url, options
 
 FORMATS = ("parquet", "delta", "iceberg")
 
@@ -21,8 +21,12 @@ def add_delta(tables: dict[str, str]) -> None:
         if not filesystem(location).exists(f"{location}/_delta_log/00000000000000000000.json"):
             # Mounted folders, such as the Fabric lakehouse, lack the rename that protects a table
             # from other writers. Nothing else writes to this one.
-            storage_options = {"allow_unsafe_rename": "true", **options(location)}
+            storage_options = {"allow_unsafe_rename": "true", **_delta_options(location)}
             convert_to_deltalake(location, storage_options=storage_options)
+
+
+def _delta_options(location: str) -> dict[str, str]:
+    return {**options(location), **aws_login(location)}
 
 
 def format_version(location: str, format: str) -> str | None:
@@ -32,7 +36,7 @@ def format_version(location: str, format: str) -> str | None:
     if format == "delta":
         from deltalake import DeltaTable
 
-        protocol = DeltaTable(location, storage_options=options(location)).protocol()
+        protocol = DeltaTable(location, storage_options=_delta_options(location)).protocol()
         return f"reader {protocol.min_reader_version}, writer {protocol.min_writer_version}"
     return None
 

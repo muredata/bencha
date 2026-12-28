@@ -54,6 +54,37 @@ def iceberg_options(location: str) -> dict[str, str]:
     return found
 
 
+def aws_login(location: str) -> dict[str, str]:
+    """The keys of aws login, which some libraries can't find. Empty for other sign-ins.
+
+    They last 15 minutes. botocore renews them, so ask again instead of keeping them.
+    """
+    session = _aws_session() if location.startswith("s3://") else None
+    credentials = session and session.get_credentials()
+    if not credentials or credentials.method != "login":
+        return {}
+    keys = credentials.get_frozen_credentials()
+    return {
+        "AWS_ACCESS_KEY_ID": keys.access_key,
+        "AWS_SECRET_ACCESS_KEY": keys.secret_key,
+        "AWS_SESSION_TOKEN": keys.token,
+    }
+
+
+def aws_region() -> str:
+    session = _aws_session()
+    return session and session.get_config_variable("region") or "us-east-1"
+
+
+@lru_cache(maxsize=1)
+def _aws_session():
+    try:
+        from botocore.session import get_session
+    except ImportError:
+        return None  # Without murebench[cloud] there are only the other sign-ins.
+    return get_session()
+
+
 def azure_account(location: str) -> str:
     return urlsplit(location).hostname.split(".")[0]
 

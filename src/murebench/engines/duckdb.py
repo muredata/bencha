@@ -1,4 +1,4 @@
-from ..storage import azure_account, azure_key, azure_token
+from ..storage import aws_login, aws_region, azure_account, azure_key, azure_token
 from .base import Engine
 
 
@@ -10,6 +10,7 @@ class DuckDB(Engine):
 
         self.version = duckdb.__version__
         self.connection = duckdb.connect()
+        self.renew = None  # a location whose keys expire during a run
 
     def register(self, name: str, location: str, format: str) -> None:
         self._sign_in(location)
@@ -25,6 +26,11 @@ class DuckDB(Engine):
     def _sign_in(self, location: str) -> None:
         if location.startswith("s3://"):
             secret = "TYPE s3, PROVIDER credential_chain"
+            if keys := aws_login(location):
+                self.renew = location
+                names = zip(("KEY_ID", "SECRET", "SESSION_TOKEN"), keys.values(), strict=True)
+                login = ", ".join(f"{name} '{value}'" for name, value in names)
+                secret = f"TYPE s3, {login}, REGION '{aws_region()}'"
         elif location.startswith("abfss://"):
             account = azure_account(location)
             if key := azure_key(location):
@@ -45,6 +51,8 @@ class DuckDB(Engine):
         return f"{format} extension {version}"
 
     def query(self, sql: str) -> int:
+        if self.renew:
+            self._sign_in(self.renew)  # less than a millisecond
         return len(self.connection.execute(sql).fetchall())
 
     def close(self) -> None:
