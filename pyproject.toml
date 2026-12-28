@@ -9,6 +9,7 @@ description = "Tiny query engine benchmarks: TPC-H, TPC-DS and ClickBench on Duc
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "fsspec>=2023.10",
     "deltalake>=1.7",
     # Fabric notebooks ship pyarrow 17. Upgrading it in a running session breaks the import.
     "pyarrow>=17",
@@ -22,8 +23,11 @@ duckdb = ["duckdb>=1.5"]
 polars = ["polars>=2.2", "polars-iceberg>=0.1"]
 # The Delta and Iceberg jars in engines.py are built for this Spark version.
 spark = ["pyspark>=4.1,<4.2"]
-all = ["murebench[duckdb,polars,spark]"]
-dev = ["murebench[all]", "pytest", "ruff"]
+# Older versions of adlfs ignore the host and send OneLake tokens to public Azure. botocore[crt] is
+# for aws login.
+cloud = ["adlfs>=2024.7", "azure-identity>=1.17", "botocore[crt]", "s3fs>=2024.7"]
+all = ["murebench[duckdb,polars,spark,cloud]"]
+dev = ["murebench[all]", "moto[server]", "pytest", "ruff"]
 
 [project.scripts]
 murebench = "murebench.cli:main"

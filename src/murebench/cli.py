@@ -28,7 +28,7 @@ def _parser() -> argparse.ArgumentParser:
     data.add_argument("--benchmark", required=True, choices=BENCHMARKS)
     data.add_argument("--scale", type=float, default=1, help="TPC only, 1 is about 1 GB (default)")
     data.add_argument("--format", default="parquet", choices=FORMATS)
-    data.add_argument("--data", help="folder for the tables, reused if it already has them")
+    data.add_argument("--data", help="folder or URL for the tables, such as s3://bucket/tpch")
 
     runs = commands.add_parser("run", parents=[data], help="run a benchmark")
     runs.add_argument("--platform", required=True, choices=ENGINES)

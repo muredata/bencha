@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pyarrow import fs
 
+from . import storage
 from .paths import home
 
 
@@ -113,6 +114,10 @@ def _is_url(location: str | Path) -> bool:
 
 
 def _filesystem(location: str | Path) -> tuple[fs.FileSystem, str]:
+    if str(location).startswith("abfss://"):
+        # The Azure support of PyArrow can't reach OneLake.
+        files = storage.filesystem(str(location))
+        return fs.PyFileSystem(fs.FSSpecHandler(files)), files._strip_protocol(str(location))
     if _is_url(location):
         filesystem, path = fs.FileSystem.from_uri(str(location))
         return filesystem, path.rstrip("/")
