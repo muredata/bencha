@@ -54,20 +54,6 @@ def iceberg_options(location: str) -> dict[str, str]:
     return found
 
 
-def spark_options(location: str) -> dict[str, str]:
-    """Settings for a running Spark session, which doesn't see variables set after its start."""
-    if location.startswith("abfss://") and (key := azure_key(location)):
-        return {f"fs.azure.account.key.{urlsplit(location).hostname}": key}
-    if location.startswith("s3://"):
-        names = {
-            "fs.s3a.access.key": "AWS_ACCESS_KEY_ID",
-            "fs.s3a.secret.key": "AWS_SECRET_ACCESS_KEY",
-            "fs.s3a.session.token": "AWS_SESSION_TOKEN",
-        }
-        return {name: os.environ[v] for name, v in names.items() if v in os.environ}
-    return {}
-
-
 def azure_account(location: str) -> str:
     return urlsplit(location).hostname.split(".")[0]
 

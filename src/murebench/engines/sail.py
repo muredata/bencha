@@ -1,13 +1,11 @@
 import os
 
 from ..storage import options
-from .spark import Spark
+from .spark import SparkSQL
 
 
-class Sail(Spark):
+class Sail(SparkSQL):
     """LakeSail's Sail: Spark SQL on a Rust engine, through Spark Connect and without Java."""
-
-    owned = False  # not a Java Spark session of ours
 
     def __init__(self):
         import pysail

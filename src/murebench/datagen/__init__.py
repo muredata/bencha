@@ -49,22 +49,9 @@ def generate(
     generator = GENERATORS[benchmark]()
 
     if data is None:
-        root = home() / "data" / benchmark / f"sf{scale:g}"
-        if not root.exists():
-            # Build next to the final directory, so an interrupted run never looks complete.
-            building = root.with_name(root.name + ".building")
-            shutil.rmtree(building, ignore_errors=True)
-            building.mkdir(parents=True)
-            generator.create(building, scale)
-            building.replace(root)
-        root = str(root)
+        root = _default_folder(benchmark, scale, generator)
     else:
-        root = str(data).rstrip("/")
-        if not is_url(root):
-            if "://" in root:
-                raise ValueError(f"The data must go to a folder, s3:// or abfss://, not {data}")
-            # Keep symbolic links, because the real path of a mount can change between sessions.
-            root = os.path.abspath(os.path.expanduser(data))
+        root = _location(data)
         _fill(root, generator, {"benchmark": benchmark, "scale": scale})
 
     entries = filesystem(root).ls(root, detail=True)
@@ -76,6 +63,30 @@ def generate(
     if format == "iceberg":
         return add_iceberg(root, tables)
     return tables
+
+
+def _default_folder(benchmark: str, scale: float, generator: DataGenerator) -> str:
+    """Return the folder in the murebench home. Create it with the data if it is missing."""
+    root = home() / "data" / benchmark / f"sf{scale:g}"
+    if not root.exists():
+        # Build next to the final directory, so an interrupted run never looks complete.
+        building = root.with_name(root.name + ".building")
+        shutil.rmtree(building, ignore_errors=True)
+        building.mkdir(parents=True)
+        generator.create(building, scale)
+        building.replace(root)
+    return str(root)
+
+
+def _location(data: str | Path) -> str:
+    """Return the place that the user chose as a URL or an absolute path."""
+    location = str(data).rstrip("/")
+    if is_url(location):
+        return location
+    if "://" in location:
+        raise ValueError(f"The data must go to a folder, s3:// or abfss://, not {data}")
+    # Keep symbolic links, because the real path of a mount can change between sessions.
+    return os.path.abspath(os.path.expanduser(data))
 
 
 def _fill(root: str, generator: DataGenerator, content: dict) -> None:

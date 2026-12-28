@@ -36,22 +36,6 @@ class RunResult:
     engine_settings: dict = field(default_factory=dict)  # missing in older results
 
 
-@dataclass
-class QueryComparison:
-    query: int
-    first: float | None
-    second: float | None
-    same_rows: bool | None  # None if the query failed in either run
-
-
-@dataclass
-class Comparison:
-    queries: list[QueryComparison]
-    compared: int  # queries that both runs finished, the only ones in the totals
-    first_total: float
-    second_total: float
-
-
 def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:
     """Create the folder that results go to, so that a bad one fails before a long run."""
     filesystem, folder = _filesystem(output or _default())
@@ -122,25 +106,3 @@ def _filesystem(location: str | Path) -> tuple[fs.FileSystem, str]:
         filesystem, path = fs.FileSystem.from_uri(str(location))
         return filesystem, path.rstrip("/")
     return fs.LocalFileSystem(), Path(location).expanduser().resolve().as_posix()
-
-
-def compare(first: RunResult, second: RunResult) -> Comparison:
-    if first.benchmark != second.benchmark:
-        raise ValueError(f"The runs differ in benchmark: {first.benchmark}, {second.benchmark}")
-    if first.scale != second.scale:
-        raise ValueError(f"The runs differ in scale: {first.scale:g}, {second.scale:g}")
-
-    others = {q.query: q for q in second.queries}
-    pairs = [(q, others[q.query]) for q in first.queries if q.query in others]
-    finished = [(a, b) for a, b in pairs if a.error is None and b.error is None]
-    return Comparison(
-        queries=[
-            QueryComparison(
-                a.query, a.seconds, b.seconds, a.rows == b.rows if (a, b) in finished else None
-            )
-            for a, b in pairs
-        ],
-        compared=len(finished),
-        first_total=sum(a.seconds for a, _ in finished),
-        second_total=sum(b.seconds for _, b in finished),
-    )
