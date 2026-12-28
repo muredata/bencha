@@ -1,11 +1,11 @@
 import argparse
 import sys
 
-from . import runner
 from .benchmarks import BENCHMARKS
 from .datagen import FORMATS, generate
 from .engines import ENGINES
-from .paths import home
+from .results import QueryResult, compare, load_result, saved_results
+from .runner import run
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,19 +29,19 @@ def _parser() -> argparse.ArgumentParser:
     data.add_argument("--scale", type=float, default=1, help="1 is about 1 GB for TPC (default 1)")
     data.add_argument("--format", default="parquet", choices=FORMATS)
 
-    run = commands.add_parser("run", parents=[data], help="run a benchmark")
-    run.add_argument("--platform", required=True, choices=ENGINES)
-    run.add_argument("--queries", type=_numbers, help="for example 1,3,6 (default all)")
-    run.add_argument("--iterations", type=int, default=3, help="runs per query (default 3)")
-    run.set_defaults(command=_run)
+    runs = commands.add_parser("run", parents=[data], help="run a benchmark")
+    runs.add_argument("--platform", required=True, choices=ENGINES)
+    runs.add_argument("--queries", type=_numbers, help="for example 1,3,6 (default all)")
+    runs.add_argument("--iterations", type=int, default=3, help="runs per query (default 3)")
+    runs.set_defaults(command=_run)
 
     make = commands.add_parser("generate", parents=[data], help="create the data only")
     make.set_defaults(command=_generate)
 
-    compare = commands.add_parser("compare", help="compare two results")
-    compare.add_argument("first", help="result id, the start of one, or a file")
-    compare.add_argument("second")
-    compare.set_defaults(command=_compare)
+    comparing = commands.add_parser("compare", help="compare two results")
+    comparing.add_argument("first", help="result id, the start of one, or a file")
+    comparing.add_argument("second")
+    comparing.set_defaults(command=_compare)
 
     results = commands.add_parser("results", help="list saved results")
     results.set_defaults(command=_results)
@@ -53,14 +53,14 @@ def _numbers(text: str) -> list[int]:
 
 
 def _run(args) -> int:
-    def show(query: dict) -> None:
-        if query["error"]:
-            print(f"{query['query']:>5}    failed  {query['error'].splitlines()[0][:100]}")
+    def show(query: QueryResult) -> None:
+        if query.error:
+            print(f"{query.query:>5}    failed  {query.error.splitlines()[0][:100]}")
         else:
-            print(f"{query['query']:>5} {query['seconds']:>8.3f}s  {query['rows']} rows")
+            print(f"{query.query:>5} {query.seconds:>8.3f}s  {query.rows} rows")
         sys.stdout.flush()
 
-    result = runner.run(
+    result = run(
         args.platform,
         args.benchmark,
         args.scale,
@@ -69,9 +69,9 @@ def _run(args) -> int:
         args.iterations,
         on_query=show,
     )
-    print(f"total {result['total_seconds']:>8.3f}s  {result['failed']} failed")
-    print(f"saved {result['id']}")
-    return 1 if result["failed"] else 0
+    print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
+    print(f"saved {result.id}")
+    return 1 if result.failed else 0
 
 
 def _generate(args) -> int:
@@ -81,15 +81,15 @@ def _generate(args) -> int:
 
 
 def _compare(args) -> int:
-    first, second = runner.load_result(args.first), runner.load_result(args.second)
-    comparison = runner.compare(first, second)
-    print(f"A: {first['id']}\nB: {second['id']}\n")
+    first, second = load_result(args.first), load_result(args.second)
+    comparison = compare(first, second)
+    print(f"A: {first.id}\nB: {second.id}\n")
     print(f"{'query':>5} {'A':>9} {'B':>9} {'B/A':>7}")
-    for row in comparison["queries"]:
-        note = "  different row counts" if row["same_rows"] is False else ""
-        print(_line(row["query"], *row["seconds"]) + note)
-    print(_line("total", *comparison["total_seconds"]))
-    print(f"\nThe total covers the {comparison['compared']} queries that both runs finished.")
+    for row in comparison.queries:
+        note = "  different row counts" if row.same_rows is False else ""
+        print(_line(row.query, row.first, row.second) + note)
+    print(_line("total", comparison.first_total, comparison.second_total))
+    print(f"\nThe total covers the {comparison.compared} queries that both runs finished.")
     return 0
 
 
@@ -100,9 +100,9 @@ def _line(label, a: float | None, b: float | None) -> str:
 
 
 def _results(args) -> int:
-    for path in sorted((home() / "results").glob("*.json"), key=lambda p: p.stat().st_mtime):
-        result = runner.load_result(str(path))
-        print(f"{result['total_seconds']:>9.3f}s  {result['failed']:>2} failed  {result['id']}")
+    for path in saved_results():
+        result = load_result(str(path))
+        print(f"{result.total_seconds:>9.3f}s  {result.failed:>2} failed  {result.id}")
     return 0
 
 

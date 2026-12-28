@@ -2,7 +2,17 @@ import shutil
 
 import pytest
 
-from murebench import BENCHMARKS, FORMATS, compare, generate, load_result, queries, run
+from murebench import (
+    BENCHMARKS,
+    FORMATS,
+    QueryResult,
+    RunResult,
+    compare,
+    generate,
+    load_result,
+    queries,
+    run,
+)
 from murebench.benchmarks import Benchmark
 from murebench.cli import main
 from murebench.datagen import GENERATORS, DataGenerator
@@ -18,27 +28,27 @@ def murebench_home(tmp_path_factory):
         yield
 
 
-def result(seconds, **changes):
+def result(seconds, scale=1):
     rows = [
-        {"query": n, "seconds": s, "rows": 1, "error": None if s is not None else "Error: no"}
+        QueryResult(n, s, [], 1, None if s is not None else "Error: no")
         for n, s in enumerate(seconds, 1)
     ]
-    return {"benchmark": "tpch", "scale": 1, "queries": rows, **changes}
+    return RunResult("id", "duckdb", "1", "tpch", scale, "parquet", 1, "", "", {}, 0, 0, rows)
 
 
 def test_compare_totals_only_cover_queries_both_runs_finished():
     comparison = compare(result([1, 2, 3]), result([2, None, 6]))
-    assert comparison["compared"] == 2
-    assert comparison["total_seconds"] == [4, 8]
-    assert comparison["queries"][1]["seconds"] == [2, None]
+    assert comparison.compared == 2
+    assert (comparison.first_total, comparison.second_total) == (4, 8)
+    assert comparison.queries[1].second is None
 
 
 def test_compare_when_nothing_finished_in_both():
-    assert compare(result([None]), result([1]))["total_seconds"] == [0, 0]
+    assert compare(result([None]), result([1])).first_total == 0
 
 
 def test_compare_refuses_different_scales():
-    with pytest.raises(ValueError, match="different scale"):
+    with pytest.raises(ValueError, match="differ in scale"):
         compare(result([1]), result([1], scale=10))
 
 
@@ -94,8 +104,8 @@ def test_iceberg_metadata_is_built_once():
 def test_run(platform, benchmark, format):
     pytest.importorskip(platform)
     outcome = run(platform, benchmark, SCALE, format, iterations=1)
-    assert [q["error"] for q in outcome["queries"] if q["error"]] == []
-    assert load_result(outcome["id"]) == outcome
+    assert [q.error for q in outcome.queries if q.error] == []
+    assert load_result(outcome.id) == outcome
 
 
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
@@ -103,7 +113,7 @@ def test_run(platform, benchmark, format):
 def test_run_spark(format):
     pytest.importorskip("pyspark")
     outcome = run("spark", "tpch", SCALE, format, only=[1, 3, 6], iterations=1)
-    assert outcome["failed"] == 0
+    assert outcome.failed == 0
 
 
 def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):

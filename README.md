@@ -40,7 +40,7 @@ From Python:
 import murebench
 
 result = murebench.run("duckdb", "tpch", scale=1, format="delta")
-print(result["total_seconds"])
+print(result.total_seconds)
 ```
 
 ## How it works
@@ -68,7 +68,8 @@ src/murebench/
   datagen/      creates the data: TPC, ClickBench, and the Delta and Iceberg metadata
   engines/      one file per engine: how to register a table and run a query
   queries.py    translates queries to each engine
-  runner.py     runs, saves and compares
+  runner.py     runs a benchmark
+  results.py    saves, loads and compares results
   cli.py        the murebench command
 ```
 
