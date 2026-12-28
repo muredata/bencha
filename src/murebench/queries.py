@@ -3,11 +3,16 @@ import sqlglot
 from .benchmarks import BENCHMARKS
 
 
-def load(benchmark: str, scale: float, dialect: str, only: list[int] | None = None):
-    """Return {query number: SQL in the given dialect}."""
+def load(
+    benchmark: str, scale: float, dialect: str, only: list[int] | None = None
+) -> dict[int, list[str]]:
+    """Return {query number: its statements in the given dialect}."""
     source = BENCHMARKS[benchmark]()
     originals = source.queries(source.select(only), scale)
-    return {n: _translate(sql.strip().rstrip(";"), dialect) for n, sql in originals.items()}
+    return {
+        n: [_translate(part.strip(), dialect) for part in sql.split(";") if part.strip()]
+        for n, sql in originals.items()
+    }
 
 
 def _translate(sql: str, dialect: str) -> str:

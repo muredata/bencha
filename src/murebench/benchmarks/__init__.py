@@ -2,8 +2,8 @@
 
 The data of each benchmark comes from the datagen folder.
 
-The query text is downloaded from pinned upstream versions and is not part of this repository: the
-ClickBench licence is non-commercial, and the TPC has its own terms.
+The TPC queries are in the sql folder, under the licence of the TPC. The ClickBench queries are
+downloaded from a pinned version, because their licence is non-commercial.
 """
 
 from .base import Benchmark

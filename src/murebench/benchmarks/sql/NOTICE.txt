@@ -1,0 +1,21 @@
+THE TPC SOFTWARE IS AVAILABLE WITHOUT CHARGE FROM TPC.
+
+The queries in the tpch and tpcds folders are Copyright Transaction Processing Performance Council
+(TPC), https://www.tpc.org. They are licensed under the TPC End User License Agreement in EULA.txt,
+and so is any copy of them.
+
+The results of murebench are derived from TPC-H and TPC-DS. They are not audited or endorsed by the
+TPC and are not comparable to published TPC results. TPC-H and TPC-DS are trademarks of the TPC.
+
+The queries come from the query templates of TPC-H 3.0 and TPC-DS 4.0, with the values that the
+specifications set for validation: qgen -d for TPC-H, and Appendix B for TPC-DS because dsqgen only
+picks random values. TPC-DS 14, 23, 24 and 39 have two statements each.
+
+These are the changes to the text, apart from white space and comments:
+- The row limits of TPC-H are written as LIMIT.
+- TPC-H 1 has no precision in its interval, and 15 is the approved variant A, without a view.
+- Days are added to dates with INTERVAL in TPC-DS.
+- TPC-DS 1 has its column name in lower case, 14 has an alias for a derived table, and the dates in
+  16, 94 and 95 have two digits for the month.
+- TPC-DS 90 has quotes around the alias "at", and NULLIF so that very small scales do not divide by
+  zero.
