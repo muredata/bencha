@@ -1,7 +1,10 @@
 import json
+import os
 import shutil
 from dataclasses import asdict, replace
 from unittest.mock import MagicMock
+from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -467,6 +470,25 @@ def test_data_can_go_to_s3(bucket, monkeypatch, format):
         generate("tpcds", SCALE, format, data)
 
 
+@pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
+@pytest.mark.parametrize("format", FORMATS)
+def test_spark_reads_s3(bucket, monkeypatch, format):
+    pytest.importorskip("pyspark")
+    start = ENGINES["spark"].start
+
+    # Spark's Java keeps the environment of its start, which can be before the server.
+    def start_with_endpoint(self):
+        session = start(self)
+        session.conf.set("fs.s3a.endpoint", os.environ["AWS_ENDPOINT_URL"])
+        session.conf.set("fs.s3a.path.style.access", "true")
+        return session
+
+    monkeypatch.setattr(ENGINES["spark"], "start", start_with_endpoint)
+    data = f"{bucket}/data/{format}"
+    outcome = run("spark", "tpch", SCALE, format, only=[1, 3, 6], iterations=1, data=data)
+    assert [q.error for q in outcome.queries if q.error] == []
+
+
 def test_output_can_go_to_s3(bucket, monkeypatch):
     pytest.importorskip("duckdb")
     monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
@@ -509,6 +531,41 @@ def test_spark_gets_the_keys_for_storage_paths(platform_session, monkeypatch):
         ("fs.s3a.access.key", "id"),
         ("fs.s3a.secret.key", "key"),
     ]
+
+
+@pytest.fixture
+def local_session(platform_session, monkeypatch):
+    """A session that murebench starts itself, instead of finding it on the platform."""
+    monkeypatch.setattr("pyspark.sql.SparkSession.getActiveSession", lambda: None)
+    monkeypatch.setattr(ENGINES["spark"], "start", lambda self: platform_session)
+    return platform_session
+
+
+def test_local_spark_gets_azure_tokens(local_session, monkeypatch):
+    monkeypatch.setattr("murebench.engines.hadoop.azure_token", lambda: "token")
+    engine = ENGINES["spark"]()
+    engine.register("a", "abfss://box@mine.dfs.core.windows.net/a", "parquet")
+    engine.register("b", "abfss://box@mine.dfs.core.windows.net/b", "parquet")
+    local_session.sql.assert_called_once()  # the download of the connector
+    settings = dict(call.args for call in local_session.conf.set.call_args_list)
+    url = settings["fs.azure.account.oauth2.msi.endpoint.mine.dfs.core.windows.net"]
+    with urlopen(f"{url}?resource=storage") as answer:
+        assert json.load(answer)["access_token"] == "token"
+    with pytest.raises(HTTPError, match="404"):
+        urlopen(url.rpartition("/")[0])
+    engine.close()
+    with pytest.raises(URLError):
+        urlopen(url)
+
+
+def test_local_spark_renews_the_aws_keys(local_session, monkeypatch):
+    signed_in = MagicMock()
+    monkeypatch.setattr("murebench.engines.hadoop.aws_credentials", lambda: signed_in)
+    engine = ENGINES["spark"]()
+    engine.register("a", "s3://bucket/a", "parquet")
+    signed_in.get_frozen_credentials.return_value = MagicMock(access_key="new")
+    engine.query("SELECT 1")
+    local_session._jvm.java.lang.System.setProperty.assert_any_call("aws.accessKeyId", "new")
 
 
 def test_an_interrupted_delta_conversion_is_finished(tmp_path):

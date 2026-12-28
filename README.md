@@ -66,6 +66,10 @@ For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az log
 - **S3**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
 - **Azure**: `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`
 
+On an Azure VM, it also uses the managed identity.
+
+`spark` downloads the Hadoop connector for `s3://` (about 600 MB) or `abfss://` the first time.
+
 ## Getting started
 
 ```bash
