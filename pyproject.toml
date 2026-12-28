@@ -23,7 +23,7 @@ classifiers = [
     "Topic :: Database",
     "Topic :: System :: Benchmark",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fsspec>=2023.10",
     "deltalake>=1.7",
@@ -45,7 +45,7 @@ spark = ["pyspark>=4.1,<4.2"]
 # Not pyspark-client, because it overwrites the files of pyspark.
 sail = ["pysail>=0.8", "pyspark[connect]>=4.1,<4.2"]
 # The quixote package is an unrelated web framework.
-quixote = ["quixote-engine>=0.6; python_version>='3.11'"]
+quixote = ["quixote-engine>=0.6"]
 # Older versions of adlfs ignore the host and send OneLake tokens to public Azure. botocore[crt] is
 # for aws login.
 cloud = ["adlfs>=2024.7", "azure-identity>=1.17", "botocore[crt]", "s3fs>=2024.7"]
