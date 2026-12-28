@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from ..credentials import azure_key
 from ..storage import is_url
 from .base import Engine
+from .hadoop import CloudStorage
 
 
 class SparkSQL(Engine):
@@ -33,6 +34,7 @@ class Spark(SparkSQL):
         # On a platform that already has a session, use it and leave its settings alone.
         self.session = SparkSession.getActiveSession()
         self.owned = self.session is None
+        self.storage: CloudStorage | None = None
         if self.owned:
             self.session = self.start()
         self.version = self.session.version
@@ -59,10 +61,16 @@ class Spark(SparkSQL):
         return session
 
     def register(self, name: str, location: str, format: str) -> None:
-        if self.owned and is_url(location):
-            raise ValueError("spark can read URLs only on a platform that already has a session")
-        self._sign_in(location)
+        if not self.owned:
+            self._sign_in(location)
+        elif is_url(location) and not self.storage:  # All the tables are in the same place.
+            self.storage = CloudStorage(self.session, location)
         super().register(name, location, format)
+
+    def query(self, sql: str) -> int:
+        if self.storage:
+            self.storage.renew()  # a few milliseconds
+        return super().query(sql)
 
     def _sign_in(self, location: str) -> None:
         """Pass on the keys, because a running session doesn't see variables set after its start."""
@@ -88,4 +96,6 @@ class Spark(SparkSQL):
 
     def close(self) -> None:
         if self.owned:
+            if self.storage:
+                self.storage.close()
             self.session.stop()
