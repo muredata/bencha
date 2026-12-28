@@ -16,6 +16,7 @@ from murebench import (
     load_result,
     queries,
     run,
+    storage,
 )
 from murebench.benchmarks import Benchmark
 from murebench.cli import main
@@ -295,9 +296,64 @@ def test_an_interrupted_run_never_looks_complete(tmp_path, monkeypatch):
         generate("tpch", SCALE, data=tmp_path)
 
 
-def test_data_does_not_take_urls_yet():
-    with pytest.raises(ValueError, match="local or mounted"):
-        generate("tpch", SCALE, data="s3://bucket/tpch")
+@pytest.fixture(scope="module")
+def bucket():
+    server = pytest.importorskip("moto.server").ThreadedMotoServer("localhost", 0, verbose=False)
+    server.start()
+    host = "{}:{}".format(*server.get_host_and_port())
+
+    # DuckDB does not read AWS_ENDPOINT_URL.
+    def sign_in(self, location):
+        endpoint = f"ENDPOINT '{host}', URL_STYLE 'path', USE_SSL false"
+        secret = f"TYPE s3, PROVIDER credential_chain, {endpoint}"
+        self.connection.execute(f"CREATE OR REPLACE SECRET ({secret})")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("AWS_ACCESS_KEY_ID", "test")
+        patch.setenv("AWS_SECRET_ACCESS_KEY", "test")
+        patch.setenv("AWS_REGION", "us-east-1")
+        patch.setenv("AWS_ENDPOINT_URL", f"http://{host}")
+        patch.setenv("AWS_ALLOW_HTTP", "true")
+        patch.setattr(ENGINES["duckdb"], "_sign_in", sign_in)
+        storage.filesystem("s3://murebench").mkdir("murebench")
+        yield "s3://murebench"
+    server.stop()
+
+
+@pytest.mark.parametrize("format", FORMATS)
+def test_data_can_go_to_s3(bucket, monkeypatch, format):
+    data = f"{bucket}/data/{format}"
+    tables = generate("tpch", SCALE, format, data)
+    assert len(tables) == 8
+    assert all(location.startswith(f"{data}/") for location in tables.values())
+
+    monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
+    for platform in ("duckdb", "polars", "sail"):
+        pytest.importorskip("pysail" if platform == "sail" else platform)
+        outcome = run(platform, "tpch", SCALE, format, iterations=1, data=data)
+        assert [q.error for q in outcome.queries if q.error] == []
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpcds", SCALE, format, data)
+
+
+def test_data_refuses_other_urls():
+    with pytest.raises(ValueError, match="folder, s3:// or abfss://"):
+        generate("tpch", SCALE, data="gs://bucket/tpch")
+
+
+def test_the_azure_key_is_only_used_for_its_own_account(monkeypatch):
+    monkeypatch.setattr(storage, "azure_token", lambda: "token")
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_NAME", "mine")
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_KEY", "secret")
+    mine, other = (f"abfss://box@{name}.dfs.core.windows.net/tpch" for name in ("mine", "other"))
+    assert storage.options(mine) == {"account_key": "secret"}
+    assert storage.options(other) == {"bearer_token": "token"}
+    assert storage.iceberg_options(mine)["adls.account-key"] == "secret"
+    assert storage.iceberg_options(other)["adls.token"] == "token"
+    assert storage.spark_options(mine) == {
+        "fs.azure.account.key.mine.dfs.core.windows.net": "secret"
+    }
+    assert storage.spark_options(other) == {}
 
 
 def test_an_interrupted_delta_conversion_is_finished(tmp_path):

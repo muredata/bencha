@@ -1,10 +1,13 @@
 import os
 
+from ..storage import options
 from .spark import Spark
 
 
 class Sail(Spark):
     """LakeSail's Sail: Spark SQL on a Rust engine, through Spark Connect and without Java."""
+
+    owned = False  # not a Java Spark session of ours
 
     def __init__(self):
         import pysail
@@ -24,6 +27,9 @@ class Sail(Spark):
         # Sail takes the folder of an Iceberg table instead of its metadata file.
         if format == "iceberg":
             location = location.rpartition("/metadata/")[0]
+        # Sail reads the AWS and Azure variables, but has no other way to take a token.
+        if token := options(location).get("bearer_token"):
+            os.environ["AZURE_STORAGE_TOKEN"] = token
         super().register(name, location, format)
 
     def close(self) -> None:

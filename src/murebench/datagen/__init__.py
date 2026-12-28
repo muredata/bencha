@@ -5,8 +5,10 @@ import os
 import shutil
 import warnings
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ..paths import home
+from ..storage import filesystem, is_url
 from .base import DataGenerator
 from .clickbench import ClickBenchGenerator
 from .formats import FORMATS, add_delta, add_iceberg
@@ -38,8 +40,8 @@ def generate(
 ) -> dict[str, str]:
     """Create the data if it is missing. Return {table: location} for the format.
 
-    The tables go to data, a local or mounted folder that gets one folder per table. The default
-    is a folder per benchmark and scale in the murebench home.
+    The tables go to data, a folder or an s3:// or abfss:// URL that gets one folder per table.
+    The default is a folder per benchmark and scale in the murebench home.
     """
     scale = resolve_scale(benchmark, scale)
     if format not in FORMATS:
@@ -55,31 +57,43 @@ def generate(
             building.mkdir(parents=True)
             generator.create(building, scale)
             building.replace(root)
+        root = str(root)
     else:
-        if "://" in str(data):
-            raise ValueError(f"The data must go to a local or mounted folder, not {data}")
-        # Keep symbolic links, because the real path of a mount can change between sessions.
-        root = Path(os.path.abspath(Path(data).expanduser()))
+        root = str(data).rstrip("/")
+        if not is_url(root):
+            if "://" in root:
+                raise ValueError(f"The data must go to a folder, s3:// or abfss://, not {data}")
+            # Keep symbolic links, because the real path of a mount can change between sessions.
+            root = os.path.abspath(os.path.expanduser(data))
         _fill(root, generator, {"benchmark": benchmark, "scale": scale})
 
-    tables = {p.name: p for p in sorted(root.iterdir()) if p.is_dir() and p.name[0] != "_"}
+    entries = filesystem(root).ls(root, detail=True)
+    folders = [e["name"].rstrip("/") for e in entries if e["type"] == "directory"]
+    names = sorted(folder.rpartition("/")[2] for folder in folders)
+    tables = {name: f"{root}/{name}" for name in names if name[0] != "_"}
     if format == "delta":
         add_delta(tables)
     if format == "iceberg":
         return add_iceberg(root, tables)
-    return {name: str(path) for name, path in tables.items()}
+    return tables
 
 
-def _fill(root: Path, generator: DataGenerator, content: dict) -> None:
-    """Create the data in a folder that the user chose. Refuse one that has anything else."""
-    marker = root / "_murebench.json"
-    if marker.exists():
-        if (found := json.loads(marker.read_text())) != content:
+def _fill(root: str, generator: DataGenerator, content: dict) -> None:
+    """Create the data in a place that the user chose. Refuse one that has anything else."""
+    files = filesystem(root)
+    marker = f"{root}/_murebench.json"
+    if files.exists(marker):
+        if (found := json.loads(files.cat_file(marker))) != content:
             raise ValueError(f"{root} already has other data: {found}")
         return
-    root.mkdir(parents=True, exist_ok=True)
-    if any(root.iterdir()):
+    if files.exists(root) and files.ls(root):
         raise ValueError(f"{root} has other files, or data that was not finished")
-    generator.create(root, content["scale"])
+    if is_url(root):
+        with TemporaryDirectory() as folder:
+            generator.create(Path(folder), content["scale"])
+            files.put(f"{folder}/", f"{root}/", recursive=True)
+    else:
+        Path(root).mkdir(parents=True, exist_ok=True)
+        generator.create(Path(root), content["scale"])
     # Written last, so an interrupted run never looks complete.
-    marker.write_text(json.dumps(content))
+    files.pipe_file(marker, json.dumps(content).encode())

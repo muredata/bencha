@@ -5,40 +5,47 @@ and not from the data.
 """
 
 import json
-import shutil
-from pathlib import Path
 
 import pyarrow.parquet as pq
+
+from ..storage import filesystem, iceberg_options, is_url, options
 
 FORMATS = ("parquet", "delta", "iceberg")
 
 
-def add_delta(tables: dict[str, Path]) -> None:
+def add_delta(tables: dict[str, str]) -> None:
     from deltalake import convert_to_deltalake
 
-    for path in tables.values():
-        # An interrupted conversion can leave an empty log folder.
-        if not any(path.glob("_delta_log/*.json")):
+    for location in tables.values():
+        # Not only the folder, because an interrupted conversion can leave it empty.
+        if not filesystem(location).exists(f"{location}/_delta_log/00000000000000000000.json"):
             # Mounted folders, such as the Fabric lakehouse, lack the rename that protects a table
             # from other writers. Nothing else writes to this one.
-            convert_to_deltalake(str(path), storage_options={"allow_unsafe_rename": "true"})
+            storage_options = {"allow_unsafe_rename": "true", **options(location)}
+            convert_to_deltalake(location, storage_options=storage_options)
 
 
-def add_iceberg(root: Path, tables: dict[str, Path]) -> dict[str, str]:
+def add_iceberg(root: str, tables: dict[str, str]) -> dict[str, str]:
     from pyiceberg.catalog.sql import SqlCatalog
 
+    files = filesystem(root)
     # Maps each table to its current metadata file. Written last, once every table is ready.
-    index = root / "_iceberg.json"
-    if not index.exists():
-        shutil.rmtree(root / "_iceberg", ignore_errors=True)
+    index = f"{root}/_iceberg.json"
+    if not files.exists(index):
+        if files.exists(f"{root}/_iceberg"):
+            files.rm(f"{root}/_iceberg", recursive=True)
         # Spark in Fabric needs the scheme. Not as_uri, because readers don't undo its escapes.
-        catalog = SqlCatalog("murebench", uri="sqlite:///:memory:", warehouse=f"file://{root}")
+        base = root if is_url(root) else f"file://{root}"
+        catalog = SqlCatalog(
+            "murebench", uri="sqlite:///:memory:", warehouse=base, **iceberg_options(root)
+        )
         catalog.create_namespace("_iceberg")
         locations = {}
-        for name, path in tables.items():
-            files = sorted(path.glob("*.parquet"))
-            table = catalog.create_table(f"_iceberg.{name}", schema=pq.read_schema(files[0]))
-            table.add_files([f"file://{file}" for file in files])
+        for name, location in tables.items():
+            parquet = sorted(f for f in files.ls(location, detail=False) if f.endswith(".parquet"))
+            with files.open(parquet[0]) as file:
+                table = catalog.create_table(f"_iceberg.{name}", schema=pq.read_schema(file))
+            table.add_files([f"{base}/{name}/{file.rpartition('/')[2]}" for file in parquet])
             locations[name] = table.metadata_location
-        index.write_text(json.dumps(locations, indent=2))
-    return json.loads(index.read_text())
+        files.pipe_file(index, json.dumps(locations, indent=2).encode())
+    return json.loads(files.cat_file(index))
