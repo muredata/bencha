@@ -7,7 +7,6 @@ and not from the data.
 import json
 import shutil
 from pathlib import Path
-from urllib.parse import unquote
 
 import pyarrow.parquet as pq
 
@@ -32,18 +31,14 @@ def add_iceberg(root: Path, tables: dict[str, Path]) -> dict[str, str]:
     index = root / "_iceberg.json"
     if not index.exists():
         shutil.rmtree(root / "_iceberg", ignore_errors=True)
-        catalog = SqlCatalog("murebench", uri="sqlite:///:memory:", warehouse=_url(root))
+        # Spark in Fabric needs the scheme. Not as_uri, because readers don't undo its escapes.
+        catalog = SqlCatalog("murebench", uri="sqlite:///:memory:", warehouse=f"file://{root}")
         catalog.create_namespace("_iceberg")
         locations = {}
         for name, path in tables.items():
             files = sorted(path.glob("*.parquet"))
             table = catalog.create_table(f"_iceberg.{name}", schema=pq.read_schema(files[0]))
-            table.add_files([_url(file) for file in files])
+            table.add_files([f"file://{file}" for file in files])
             locations[name] = table.metadata_location
         index.write_text(json.dumps(locations, indent=2))
     return json.loads(index.read_text())
-
-
-def _url(path: Path) -> str:
-    # PyIceberg does not decode URLs, so a space has to stay a space and not become %20.
-    return unquote(path.as_uri())

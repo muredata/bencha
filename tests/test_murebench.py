@@ -126,20 +126,21 @@ def test_run_spark(format):
 
 
 @pytest.fixture
-def fabric_session(monkeypatch):
+def platform_session(monkeypatch):
     sql = pytest.importorskip("pyspark.sql")
     session = MagicMock(version="4.1.1.5.5")
-    session.conf.get = {"spark.native.enabled": "true"}.get
+    photon = "spark.databricks.clusterUsageTags.runtimeEngine"
+    session.conf.get = {"spark.native.enabled": "true", photon: "PHOTON"}.get
     monkeypatch.setattr(sql.SparkSession, "getActiveSession", lambda: session)
     return session
 
 
-def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(fabric_session):
+def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(platform_session):
     engine = ENGINES["fabric_spark"]()
     assert engine.settings["spark.native.enabled"] == "true"
     assert engine.settings["spark.executor.cores"] is None
 
-    load = fabric_session.read.format.return_value.load
+    load = platform_session.read.format.return_value.load
     engine.register("orders", "/lakehouse/default/Tables/tpch_sf1/orders", "delta")
     load.assert_called_with("Tables/tpch_sf1/orders")
     engine.register("orders", "file:///lakehouse/default/Files/a.metadata.json", "iceberg")
@@ -148,14 +149,31 @@ def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(fabric_sessio
         engine.register("orders", "/home/me/orders", "parquet")
 
     engine.close()
-    fabric_session.stop.assert_not_called()
+    platform_session.stop.assert_not_called()
 
 
-def test_fabric_spark_needs_the_session_of_fabric(monkeypatch):
+def test_databricks_spark_reads_volumes_and_records_its_settings(platform_session, monkeypatch):
+    monkeypatch.setenv("DATABRICKS_RUNTIME_VERSION", "18.0")
+    engine = ENGINES["databricks_spark"]()
+    assert engine.version.endswith("(runtime 18.0)")
+    assert "PHOTON" in engine.settings.values()
+    engine.register("orders", "/Volumes/main/bench/tpch/orders", "delta")
+    load = platform_session.read.format.return_value.load
+    load.assert_called_with("/Volumes/main/bench/tpch/orders")
+
+
+def test_databricks_serverless_has_no_cluster_settings(platform_session, monkeypatch):
+    monkeypatch.setenv("DATABRICKS_RUNTIME_VERSION", "client.6.10")
+    platform_session.conf.get = lambda *_: pytest.fail("serverless refuses to read them")
+    assert ENGINES["databricks_spark"]().settings == {}
+
+
+@pytest.mark.parametrize("platform", ["fabric_spark", "databricks_spark"])
+def test_a_platform_engine_never_starts_its_own_spark(monkeypatch, platform):
     sql = pytest.importorskip("pyspark.sql")
     monkeypatch.setattr(sql.SparkSession, "getActiveSession", lambda: None)
-    with pytest.raises(ValueError, match="inside a Fabric notebook"):
-        ENGINES["fabric_spark"]()
+    with pytest.raises(ValueError, match="has to run inside"):
+        ENGINES[platform]()
 
 
 def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):
@@ -219,6 +237,7 @@ def test_data_chooses_where_the_tables_go(tmp_path, monkeypatch, format):
     tables = {p.name for p in folder.iterdir() if p.is_dir() and p.name[0] != "_"}
     assert len(tables) == 8
     assert all((folder / t / "_delta_log").is_dir() == (format == "delta") for t in tables)
+    assert (folder / "_iceberg").is_dir() == (format == "iceberg")
 
     monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
     for platform in ("duckdb", "polars"):
