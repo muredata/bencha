@@ -10,7 +10,9 @@ class Polars(Engine):
     # Polars has no dialect in SQLGlot. Its SQL follows PostgreSQL.
     dialect = "postgres"
 
-    def __init__(self):
+    def __init__(self, config: dict[str, str] | None = None):
+        if config:
+            raise ValueError("polars takes no config, only POLARS_ variables set before it starts")
         import polars
 
         self.polars = polars

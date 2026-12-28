@@ -1,6 +1,8 @@
 import json
 import os
 import shutil
+import subprocess
+import sys
 from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
@@ -27,9 +29,11 @@ from murebench import (
 )
 from murebench.benchmarks import Benchmark
 from murebench.cli import main
+from murebench.config import hide_secrets, load_config, parse_config
 from murebench.datagen import GENERATORS, DataGenerator, clickbench
 from murebench.digest import digest
 from murebench.engines import Engine
+from murebench.engines.spark import _default_memory
 from murebench.results import join, saved_results
 
 SCALE = 0.01
@@ -116,12 +120,88 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "row_group_mb",
         "files",
         "compression",
+        "config",
     ):
         del old[name]
     del old["queries"][0]["digest"]
     file = tmp_path / "old.json"
     file.write_text(json.dumps(old))
     assert load_result(file) == result([1])
+
+
+def test_config_joins_settings_and_files_in_order(tmp_path):
+    file = tmp_path / "a=b.json"
+    file.write_text('{"threads": 4, "spark.sql.ansi.enabled": true}')
+    assert load_config(file) == {"threads": "4", "spark.sql.ansi.enabled": "true"}
+    config = parse_config(["threads=1", str(file), "spark.sql.ansi.enabled=x=y"])
+    assert config == {"threads": "4", "spark.sql.ansi.enabled": "x=y"}
+
+
+@pytest.mark.parametrize("content", ["nope", "[1]", '{"a": {"b": 1}}', '{"a": null}'])
+def test_a_bad_config_file_is_refused(tmp_path, content):
+    file = tmp_path / "config.json"
+    file.write_text(content)
+    with pytest.raises(ValueError, match="JSON file|value of a"):
+        load_config(file)
+
+
+def test_secrets_are_hidden():
+    secrets = {
+        "fs.azure.account.key.mine": "a",
+        "spark.hadoop.fs.s3a.access.key": "a",
+        "spark.ssl.keyPassword": "a",
+        "fs.azure.sas.fixed.TOKEN": "a",
+        "spark.driver.extraJavaOptions": "-Dpassword=a",
+        "url": "jdbc:x://me:a@host/db",
+    }
+    assert set(hide_secrets(secrets).values()) == {"(hidden)"}
+    plain = {"threads": "4", "spark.sql.warehouse.dir": "abfss://box@mine.dfs.core.windows.net/a"}
+    assert hide_secrets(plain) == plain
+
+
+def test_compare_tells_the_config_that_differs(tmp_path, capsys):
+    files = [tmp_path / name for name in ("a.json", "b.json")]
+    for file, config in zip(files, ({}, {"threads": "4"}), strict=True):
+        file.write_text(json.dumps(asdict(replace(result([1]), config=config))))
+    assert main(["compare", *map(str, files)]) == 0
+    assert "different threads: A default, B 4" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "platform, config, error",
+    [
+        ("duckdb", "thrads=2", "DuckDB refused.*thrads"),
+        ("duckdb", "threads=many", "DuckDB refused.*many"),
+        ("polars", "threads=2", "polars takes no config"),
+        ("sail", "spark.executor.memory=9g", "Sail refused.*executor"),
+    ],
+)
+def test_a_bad_config_fails_before_the_data(monkeypatch, platform, config, error):
+    pytest.importorskip("pysail" if platform == "sail" else platform)
+    monkeypatch.setattr("murebench.runner.generate", lambda *_: pytest.fail("generated the data"))
+    with pytest.raises(ValueError, match=error):
+        run(platform, "tpch", config=parse_config([config]))
+
+
+def test_duckdb_config(monkeypatch):
+    pytest.importorskip("duckdb")
+    statement = "SELECT 1 FROM range(current_setting('threads'))"
+    monkeypatch.setattr(queries, "load", lambda *_: {1: [statement]})
+    outcome = run("duckdb", "tpch", SCALE, iterations=1, config={"threads": 3})
+    assert (outcome.queries[0].rows, outcome.config) == (3, {"threads": "3"})
+
+
+def test_sail_config():
+    pytest.importorskip("pysail")
+    plans = []
+    for config in ({"execution.default_parallelism": "3"}, None):
+        engine = ENGINES["sail"](config)
+        engine.session.range(9).createOrReplaceTempView("t")
+        plans.append(str(engine.query("EXPLAIN SELECT id, count(*) FROM t GROUP BY id")))
+        engine.close()
+    assert "], 3)" in plans[0]
+    assert plans[0] != plans[1]
+    assert "SAIL_EXECUTION__DEFAULT_PARALLELISM" not in os.environ
 
 
 def test_tpch_query_11_fraction_follows_the_scale():
@@ -228,6 +308,58 @@ def test_run_spark(format):
     assert outcome.failed == 0
     readers = {"parquet": None, "delta": "delta-spark 4.5.0", "iceberg": "iceberg-spark 1.12.0"}
     assert outcome.reader == readers[format]
+
+
+@pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
+def test_spark_config():
+    sql = pytest.importorskip("pyspark.sql")
+    partitions, memory = "spark.sql.shuffle.partitions", "spark.driver.memory"
+    engine = ENGINES["spark"]({partitions: "3", "spark.memory.fraction": "0.5"})
+    java = engine.settings[memory]
+    assert engine.session.conf.get(partitions) == "3"
+    assert engine.session.conf.get("spark.memory.fraction") == "0.5"
+    engine.close()
+    with pytest.raises(ValueError, match=f"already runs with {memory}={java}"):
+        ENGINES["spark"]({memory: "3g"})
+
+    session = sql.SparkSession.builder.config(partitions, "5").getOrCreate()
+    engine = ENGINES["spark"]({partitions: "3"})
+    assert session.conf.get(partitions) == "3"
+    engine.close()
+    assert session.conf.get(partitions) == "5"
+    with pytest.raises(ValueError, match="refused spark.executor.memory.*fixed at startup"):
+        ENGINES["spark"]({partitions: "3", "spark.executor.memory": "9g"})
+    assert session.conf.get(partitions) == "5"
+    session.stop()
+
+
+@pytest.mark.parametrize("machine, memory", [(2, "4g"), (16, "9g"), (256, "31g")])
+def test_spark_memory_follows_the_machine(monkeypatch, machine, memory):
+    sizes = {"SC_PHYS_PAGES": machine * 2**18, "SC_PAGE_SIZE": 4096}
+    monkeypatch.setattr(os, "sysconf", sizes.get, raising=False)
+    assert _default_memory() == memory
+
+
+@pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
+def test_a_spark_crash_keeps_the_finished_queries(tmp_path):
+    pytest.importorskip("pyspark")
+    # In another process, because this one can't start Java again.
+    script = f"""
+from pyspark import SparkContext
+from murebench import run
+
+def crash(query):
+    if query.query == 1:
+        SparkContext._gateway.proc.kill()
+
+output = {str(tmp_path)!r}
+run("spark", "tpch", {SCALE}, only=[1, 3, 6], iterations=1, on_query=crash, output=output)
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)
+    [file] = tmp_path.iterdir()
+    first, *others = load_result(file).queries
+    assert first.error is None
+    assert ["Java stopped" in query.error for query in others] == [True, True]
 
 
 def test_spark_without_jvm_access_has_an_unknown_reader(platform_session):
@@ -528,10 +660,13 @@ def test_spark_reads_s3(bucket, monkeypatch, format):
     assert [q.error for q in outcome.queries if q.error] == []
 
 
-def test_output_can_go_to_s3(bucket, monkeypatch):
+def test_output_and_config_can_go_to_s3(bucket, monkeypatch):
     pytest.importorskip("duckdb")
     monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
-    outcome = run("duckdb", "tpch", SCALE, iterations=1, output=f"{bucket}/results")
+    storage.filesystem(bucket).pipe(f"{bucket}/config.json", b'{"threads": 2}')
+    options = {"output": f"{bucket}/results", "config": f"{bucket}/config.json"}
+    outcome = run("duckdb", "tpch", SCALE, iterations=1, **options)
+    assert outcome.config == {"threads": "2"}
     assert load_result(f"{bucket}/results/{outcome.id}.json") == outcome
     assert saved_results(f"{bucket}/results") == [f"{bucket}/results/{outcome.id}.json"]
     with pytest.raises(ValueError, match="no bucket misspelled"):
