@@ -17,7 +17,7 @@ class Comparison:
     compared: int  # queries that both runs finished, the only ones in the totals
     first_total: float
     second_total: float
-    versions: dict[str, tuple[str | None, str | None]]  # the ones that differ, by field
+    versions: dict[str, tuple]  # the versions and data layout that differ, by field
 
 
 def compare(first: RunResult, second: RunResult) -> Comparison:
@@ -38,7 +38,7 @@ def compare(first: RunResult, second: RunResult) -> Comparison:
     )
 
 
-def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple[str | None, str | None]]:
+def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple]:
     """Compare only the versions of what both runs share, because the others always differ."""
     same_platform, same_format = a.platform == b.platform, a.format == b.format
     shared = {
@@ -46,6 +46,8 @@ def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple[str | Non
         "runtime_version": same_platform,
         "format_version": same_format,
         "reader": same_platform and same_format,
+        "row_group_mb": True,
+        "files": True,
     }
     pairs = {name: (getattr(a, name), getattr(b, name)) for name in shared if shared[name]}
     return {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}

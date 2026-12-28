@@ -30,6 +30,10 @@ def _parser() -> argparse.ArgumentParser:
     data.add_argument("--scale", type=float, default=1, help="TPC only, 1 is about 1 GB (default)")
     data.add_argument("--format", default="parquet", choices=FORMATS)
     data.add_argument("--data", help="folder or URL for the tables, such as s3://bucket/tpch")
+    data.add_argument(
+        "--row-group-mb", type=int, help="TPC only, Parquet row group size (default 128)"
+    )
+    data.add_argument("--files", type=int, help="TPC only, Parquet files per table (default 1)")
 
     runs = commands.add_parser("run", parents=[data], help="run a benchmark")
     runs.add_argument("--platform", required=True, choices=ENGINES)
@@ -74,6 +78,8 @@ def _run(args) -> int:
         on_query=show,
         output=args.output,
         data=args.data,
+        row_group_mb=args.row_group_mb,
+        files=args.files,
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
     print(f"saved {join(args.output, result.id + '.json') if args.output else result.id}")
@@ -81,7 +87,10 @@ def _run(args) -> int:
 
 
 def _generate(args) -> int:
-    for name, location in generate(args.benchmark, args.scale, args.format, args.data).items():
+    tables = generate(
+        args.benchmark, args.scale, args.format, args.data, args.row_group_mb, args.files
+    )
+    for name, location in tables.items():
         print(f"{name}\t{location}")
     return 0
 

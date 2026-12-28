@@ -32,7 +32,10 @@ Each one runs on Parquet, Delta and Iceberg, except Iceberg on Databricks.
 murebench generate --benchmark tpch --scale 1 --format parquet
 murebench generate --benchmark tpcds --scale 1 --format delta --data ./data/tpcds_sf1
 murebench generate --benchmark clickbench --format iceberg
+murebench generate --benchmark tpch --scale 100 --row-group-mb 256 --files 16
 ```
+
+For TPC-H and TPC-DS, `--row-group-mb` sets the size of the Parquet row groups before compression (default 128) and `--files` the number of files per table (default 1, and small tables can get fewer). Give `run` the same options to use that data.
 
 `--data` chooses where the tables go, and later runs reuse them:
 
