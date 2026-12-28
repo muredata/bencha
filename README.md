@@ -16,7 +16,7 @@ A tiny benchmarking toolbox for query engines.
 | [`databricks_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`emr_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
-Note: tested with snappy Parquet, TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd and larger scales.
+Note: tested with snappy Parquet on `abfss://` (`s3://` for EMR), TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd and larger scales.
 
 ## Usage
 
