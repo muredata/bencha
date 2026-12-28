@@ -20,7 +20,7 @@ A tiny benchmarking toolbox for query engines.
 | `databricks_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `emr_spark` | ✓ [sf10] | ✓ [sf10] | |
 
-Note: tested with Snappy Parquet. Delta, Iceberg and Zstandard are pending.
+Note: tested with snappy Parquet. Delta, Iceberg and zstd are pending.
 
 ## Usage
 
