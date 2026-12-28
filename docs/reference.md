@@ -2,7 +2,7 @@
 
 ## Install
 
-Extras: `duckdb`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
+Extras: `duckdb`, `chdb`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
 
 ```bash
 pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench"
@@ -57,6 +57,7 @@ murebench.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16
 ```
 
 - **DuckDB**: its [configuration options](https://duckdb.org/docs/stable/configuration/overview)
+- **chDB**: the [settings of a ClickHouse session](https://clickhouse.com/docs/operations/settings/settings). It only reads Parquet for now, and `abfss://` needs an account key or the managed identity of an Azure VM.
 - **Spark**: any Spark setting. `spark` gets 60% of the machine's memory by default, between 4 and 31 GB.
 - **Fabric, Databricks and EMR**: only what a running session can change, and it is put back after the run. Set the rest, such as executor memory, where the session starts.
 - **Sail**: its own settings, such as `execution.batch_size`, not those of Spark
