@@ -37,7 +37,7 @@ murebench results
 murebench compare FIRST_ID SECOND_ID
 ```
 
-See the [docs](docs/reference.md) (WIP) for options, paths and credentials.
+See the [docs](https://github.com/muredata/murebench/blob/main/docs/reference.md) (WIP) for options, paths and credentials.
 
 ## Getting started
 
@@ -54,3 +54,7 @@ murebench run --platform duckdb --benchmark tpch --scale 1
 total    1.819s  0 failed
 saved duckdb-tpch-sf1-parquet-20261228T174357-6b8b
 ```
+
+## License
+
+The code is under the [MIT license](https://github.com/muredata/murebench/blob/main/LICENSE). The TPC-H and TPC-DS queries are under the [TPC license](https://github.com/muredata/murebench/blob/main/src/murebench/benchmarks/sql/EULA.txt), see the [notice](https://github.com/muredata/murebench/blob/main/src/murebench/benchmarks/sql/NOTICE.txt).

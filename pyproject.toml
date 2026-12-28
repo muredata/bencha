@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,6 +7,13 @@ name = "murebench"
 version = "0.1.0"
 description = "Tiny query engine benchmarks: TPC-H, TPC-DS and ClickBench on DuckDB, Polars, Spark and Sail"
 readme = "README.md"
+# The code is MIT. The TPC queries in benchmarks/sql are under the licence of the TPC.
+license = "MIT AND LicenseRef-TPC-EULA"
+license-files = [
+    "LICENSE",
+    "src/murebench/benchmarks/sql/EULA.txt",
+    "src/murebench/benchmarks/sql/NOTICE.txt",
+]
 requires-python = ">=3.10"
 dependencies = [
     "fsspec>=2023.10",
