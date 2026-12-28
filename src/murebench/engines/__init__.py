@@ -1,6 +1,7 @@
 """One file per engine. To add one, subclass Engine and list it here."""
 
 from .base import Engine
+from .databricks_spark import DatabricksSpark
 from .duckdb import DuckDB
 from .fabric_spark import FabricSpark
 from .polars import Polars
@@ -11,4 +12,5 @@ ENGINES: dict[str, type[Engine]] = {
     "polars": Polars,
     "spark": Spark,
     "fabric_spark": FabricSpark,
+    "databricks_spark": DatabricksSpark,
 }
