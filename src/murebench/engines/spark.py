@@ -1,60 +1,5 @@
-"""One small class per engine: name, dialect, version, register a table, run a query."""
-
 import logging
 import os
-
-
-class DuckDB:
-    dialect = "duckdb"
-
-    def __init__(self):
-        import duckdb
-
-        self.version = duckdb.__version__
-        self.connection = duckdb.connect()
-
-    def register(self, name: str, location: str, format: str) -> None:
-        if format == "parquet":
-            scan = f"read_parquet('{location}/*.parquet')"
-        else:
-            self.connection.execute(f"INSTALL {format}")
-            self.connection.execute(f"LOAD {format}")
-            scan = f"{format}_scan('{location.removeprefix('file://')}')"
-        self.connection.execute(f"CREATE VIEW {name} AS SELECT * FROM {scan}")
-
-    def query(self, sql: str) -> int:
-        """Run the query, fetch the full answer and return its number of rows."""
-        return len(self.connection.execute(sql).fetchall())
-
-    def close(self) -> None:
-        self.connection.close()
-
-
-class Polars:
-    # Polars has no dialect in SQLGlot. Its SQL follows PostgreSQL.
-    dialect = "postgres"
-
-    def __init__(self):
-        import polars
-
-        self.polars = polars
-        self.version = polars.__version__
-        self.context = polars.SQLContext()
-
-    def register(self, name: str, location: str, format: str) -> None:
-        if format == "parquet":
-            frame = self.polars.scan_parquet(f"{location}/*.parquet")
-        elif format == "delta":
-            frame = self.polars.scan_delta(location)
-        else:
-            frame = self.polars.scan_iceberg(location)
-        self.context.register(name, frame)
-
-    def query(self, sql: str) -> int:
-        return self.context.execute(sql).collect().height
-
-    def close(self) -> None:
-        pass
 
 
 class Spark:
@@ -97,6 +42,3 @@ class Spark:
     def close(self) -> None:
         if self.owned:
             self.session.stop()
-
-
-ENGINES = {"duckdb": DuckDB, "polars": Polars, "spark": Spark}

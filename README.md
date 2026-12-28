@@ -60,6 +60,21 @@ absolute paths, so generate the data again if you move it. Set `MUREBENCH_SPARK_
 Spark's memory from `4g`. The first Delta or Iceberg run downloads the DuckDB extension or the Spark
 packages.
 
+## Code layout
+
+```
+src/murebench/
+  benchmarks/   one file per benchmark: its queries
+  datagen/      creates the data: TPC, ClickBench, and the Delta and Iceberg metadata
+  engines/      one file per engine: how to register a table and run a query
+  queries.py    translates queries to each engine
+  runner.py     runs, saves and compares
+  cli.py        the murebench command
+```
+
+To add an engine, add a file to `engines/` and list it in the folder's `__init__.py`. A new benchmark
+needs the same in `benchmarks/` and `datagen/`.
+
 ## Licences and results
 
 This repository contains no benchmark queries or data. ClickBench is published under

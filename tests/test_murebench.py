@@ -56,13 +56,18 @@ def test_unknown_query_number():
 @pytest.mark.parametrize("benchmark", BENCHMARKS)
 def test_every_query_translates_to_spark_and_postgres(benchmark):
     for dialect in ("spark", "postgres"):
-        assert len(queries.load(benchmark, 1, dialect)) == queries.COUNTS[benchmark]
+        assert len(queries.load(benchmark, 1, dialect)) == BENCHMARKS[benchmark].query_count
 
 
 @pytest.mark.parametrize("scale", [0, -1])
 def test_scale_must_be_positive(scale):
     with pytest.raises(ValueError, match="Scale"):
         generate("tpch", scale)
+
+
+def test_clickbench_has_no_scale_above_1():
+    with pytest.raises(ValueError, match="at most 1"):
+        generate("clickbench", 2)
 
 
 def test_iceberg_metadata_is_built_once():

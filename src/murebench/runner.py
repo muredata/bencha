@@ -10,7 +10,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from . import queries
-from .data import generate
+from .datagen import generate
 from .engines import ENGINES
 from .paths import home
 

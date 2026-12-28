@@ -14,7 +14,9 @@ def download(url: str, target: Path) -> Path:
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_name(target.name + ".partial")
-        with urllib.request.urlopen(url, timeout=60) as response, partial.open("wb") as file:
+        # The ClickBench server refuses the default user agent of Python.
+        request = urllib.request.Request(url, headers={"User-Agent": "murebench"})
+        with urllib.request.urlopen(request, timeout=60) as response, partial.open("wb") as file:
             shutil.copyfileobj(response, file)
         partial.replace(target)
     return target

@@ -1,4 +1,5 @@
-from .data import BENCHMARKS, FORMATS, generate
+from .benchmarks import BENCHMARKS
+from .datagen import FORMATS, generate
 from .engines import ENGINES
 from .runner import compare, load_result, run
 

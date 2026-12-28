@@ -2,7 +2,8 @@ import argparse
 import sys
 
 from . import runner
-from .data import BENCHMARKS, FORMATS, generate
+from .benchmarks import BENCHMARKS
+from .datagen import FORMATS, generate
 from .engines import ENGINES
 from .paths import home
 
