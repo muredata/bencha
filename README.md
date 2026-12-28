@@ -51,5 +51,6 @@ murebench run --platform duckdb --benchmark tpch --scale 1
     ...
    22    0.051s  7 rows
 total    1.819s  0 failed
+22 of 22 answers match the reference
 saved duckdb-tpch-sf1-parquet-20261228T174357-6b8b
 ```
