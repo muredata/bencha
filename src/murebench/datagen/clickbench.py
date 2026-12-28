@@ -39,8 +39,6 @@ def _add_types(source: Path, target: Path) -> None:
                 column = column.cast(pa.timestamp("s")).cast(pa.timestamp("us"))
             elif pa.types.is_binary(field.type):
                 column = column.cast(pa.string())
-            elif pa.types.is_int16(field.type):
-                column = column.cast(pa.int32())  # Iceberg has no 16-bit integers.
             table = table.set_column(i, field.name, column)
         writer = writer or pq.ParquetWriter(target, table.schema)
         writer.write_table(table)

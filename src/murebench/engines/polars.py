@@ -34,6 +34,14 @@ class Polars(Engine):
                 settings["s3.secret-access-key"] = keys["AWS_SECRET_ACCESS_KEY"]
                 settings["s3.session-token"] = keys["AWS_SESSION_TOKEN"]
             frame = self.polars.scan_iceberg(location, storage_options=settings)
+        # Polars adds up 32-bit integers in 32 bits, and a sum that doesn't fit wraps around without
+        # an error. In ClickBench only this column gets that far. Iceberg has no 16-bit integers,
+        # which Polars does add up in 64 bits. Casting every column would slow other queries down.
+        select = self.polars.selectors
+        wide = select.by_name("ResolutionWidth", require_all=False) & select.by_dtype(
+            self.polars.Int32
+        )
+        frame = frame.cast({wide: self.polars.Int64})
         self.context.register(name, frame)
 
     def reader(self, format: str) -> str | None:
