@@ -28,6 +28,9 @@ dependencies = [
     "tpcgen-cli>=4.0,<5",
 ]
 
+[project.urls]
+Repository = "https://github.com/muredata/murebench"
+
 [project.optional-dependencies]
 duckdb = ["duckdb>=1.5"]
 polars = ["polars>=2.2", "polars-iceberg>=0.1"]
