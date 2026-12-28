@@ -1,12 +1,24 @@
 import logging
 import os
+from urllib.parse import urlsplit
 
-from ..storage import is_url, spark_options
+from ..storage import azure_key, is_url
 from .base import Engine
 
 
-class Spark(Engine):
+class SparkSQL(Engine):
+    """What every engine with the API of Spark shares. Subclasses open the session."""
+
     dialect = "spark"
+
+    def register(self, name: str, location: str, format: str) -> None:
+        self.session.read.format(format).load(location).createOrReplaceTempView(name)
+
+    def query(self, sql: str) -> int:
+        return len(self.session.sql(sql).collect())
+
+
+class Spark(SparkSQL):
     packages = (
         "io.delta:delta-spark_4.1_2.13:4.5.0",
         "org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0",
@@ -48,12 +60,21 @@ class Spark(Engine):
     def register(self, name: str, location: str, format: str) -> None:
         if self.owned and is_url(location):
             raise ValueError("spark can read URLs only on a platform that already has a session")
-        for setting, value in spark_options(location).items():
-            self.session.conf.set(setting, value)
-        self.session.read.format(format).load(location).createOrReplaceTempView(name)
+        self._sign_in(location)
+        super().register(name, location, format)
 
-    def query(self, sql: str) -> int:
-        return len(self.session.sql(sql).collect())
+    def _sign_in(self, location: str) -> None:
+        """Pass on the keys, because a running session doesn't see variables set after its start."""
+        if location.startswith("abfss://") and (key := azure_key(location)):
+            self.session.conf.set(f"fs.azure.account.key.{urlsplit(location).hostname}", key)
+        if location.startswith("s3://"):
+            for setting, variable in (
+                ("fs.s3a.access.key", "AWS_ACCESS_KEY_ID"),
+                ("fs.s3a.secret.key", "AWS_SECRET_ACCESS_KEY"),
+                ("fs.s3a.session.token", "AWS_SESSION_TOKEN"),
+            ):
+                if variable in os.environ:
+                    self.session.conf.set(setting, os.environ[variable])
 
     def close(self) -> None:
         if self.owned:

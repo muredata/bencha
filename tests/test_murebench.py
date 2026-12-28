@@ -350,10 +350,23 @@ def test_the_azure_key_is_only_used_for_its_own_account(monkeypatch):
     assert storage.options(other) == {"bearer_token": "token"}
     assert storage.iceberg_options(mine)["adls.account-key"] == "secret"
     assert storage.iceberg_options(other)["adls.token"] == "token"
-    assert storage.spark_options(mine) == {
-        "fs.azure.account.key.mine.dfs.core.windows.net": "secret"
-    }
-    assert storage.spark_options(other) == {}
+
+
+def test_spark_gets_the_keys_for_storage_paths(platform_session, monkeypatch):
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_NAME", "mine")
+    monkeypatch.setenv("AZURE_STORAGE_ACCOUNT_KEY", "secret")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "id")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "key")
+    monkeypatch.delenv("AWS_SESSION_TOKEN", raising=False)
+    engine = ENGINES["spark"]()
+    engine.register("a", "abfss://box@mine.dfs.core.windows.net/a", "delta")
+    engine.register("b", "abfss://box@other.dfs.core.windows.net/b", "delta")
+    engine.register("c", "s3://bucket/c", "delta")
+    assert [call.args for call in platform_session.conf.set.call_args_list] == [
+        ("fs.azure.account.key.mine.dfs.core.windows.net", "secret"),
+        ("fs.s3a.access.key", "id"),
+        ("fs.s3a.secret.key", "key"),
+    ]
 
 
 def test_an_interrupted_delta_conversion_is_finished(tmp_path):

@@ -2,9 +2,10 @@ import argparse
 import sys
 
 from .benchmarks import BENCHMARKS
+from .comparison import compare
 from .datagen import FORMATS, generate
 from .engines import ENGINES
-from .results import QueryResult, compare, join, load_result, saved_results
+from .results import QueryResult, join, load_result, saved_results
 from .runner import run
 
 

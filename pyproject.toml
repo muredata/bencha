@@ -21,7 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 duckdb = ["duckdb>=1.5"]
 polars = ["polars>=2.2", "polars-iceberg>=0.1"]
-# The Delta and Iceberg jars in engines.py are built for this Spark version.
+# The Delta and Iceberg jars in engines/spark.py are built for this Spark version.
 spark = ["pyspark>=4.1,<4.2"]
 # Not pyspark-client, because it overwrites the files of pyspark.
 sail = ["pysail>=0.8", "pyspark[connect]>=4.1,<4.2"]
