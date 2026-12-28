@@ -9,7 +9,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from . import queries
-from .datagen import generate
+from .datagen import generate, resolve_scale
 from .engines import ENGINES
 from .results import QueryResult, RunResult, open_folder, save
 
@@ -40,6 +40,7 @@ def run(
         raise ValueError(f"Unknown platform {platform!r}, choose from {', '.join(ENGINES)}")
     if iterations < 1:
         raise ValueError("Iterations must be at least 1")
+    scale = resolve_scale(benchmark, scale)
     folder = open_folder(output)
 
     tables = generate(benchmark, scale, format, data)
