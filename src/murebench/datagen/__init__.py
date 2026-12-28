@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import warnings
 from pathlib import Path
 
 from ..paths import home
@@ -18,6 +19,20 @@ GENERATORS: dict[str, type[DataGenerator]] = {
 }
 
 
+def resolve_scale(benchmark: str, scale: float) -> float:
+    """Return the scale to use: the given one, or 1 if the benchmark has only one size."""
+    if benchmark not in GENERATORS:
+        raise ValueError(f"Unknown benchmark {benchmark!r}, choose from {', '.join(GENERATORS)}")
+    if not GENERATORS[benchmark].has_scale:
+        if scale != 1:
+            message = f"{benchmark} has no scale. Ignoring {scale:g} and using the full dataset."
+            warnings.warn(message, stacklevel=3)  # Points at the caller of run or generate.
+        return 1
+    if scale <= 0:
+        raise ValueError("Scale must be above 0")
+    return scale
+
+
 def generate(
     benchmark: str, scale: float = 1, format: str = "parquet", data: str | Path | None = None
 ) -> dict[str, str]:
@@ -26,12 +41,10 @@ def generate(
     The tables go to data, a local or mounted folder that gets one folder per table. The default
     is a folder per benchmark and scale in the murebench home.
     """
-    if benchmark not in GENERATORS:
-        raise ValueError(f"Unknown benchmark {benchmark!r}, choose from {', '.join(GENERATORS)}")
+    scale = resolve_scale(benchmark, scale)
     if format not in FORMATS:
         raise ValueError(f"Unknown format {format!r}, choose from {', '.join(FORMATS)}")
     generator = GENERATORS[benchmark]()
-    generator.check_scale(scale)
 
     if data is None:
         root = home() / "data" / benchmark / f"sf{scale:g}"

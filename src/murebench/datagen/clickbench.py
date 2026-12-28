@@ -12,18 +12,14 @@ FILES = 100
 
 
 class ClickBenchGenerator(DataGenerator):
-    """Downloads the data: about 100 million rows in 100 files.
+    """Downloads the data: about 100 million rows in 100 files."""
 
-    There is only one size. A scale below 1 uses that share of the files.
-    """
-
-    max_scale = 1
+    has_scale = False
 
     def create(self, root: Path, scale: float) -> None:
         (root / "hits").mkdir()
-        files = max(1, round(FILES * scale))
-        for i in range(files):
-            print(f"Downloading ClickBench file {i + 1} of {files}", file=sys.stderr)
+        for i in range(FILES):
+            print(f"Downloading ClickBench file {i + 1} of {FILES}", file=sys.stderr)
             raw = download(SOURCE.format(i), home() / "downloads" / f"hits_{i}.parquet")
             _add_types(raw, root / "hits" / raw.name)
             raw.unlink()

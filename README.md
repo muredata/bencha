@@ -14,12 +14,12 @@ Each one runs on Parquet, Delta and Iceberg.
 
 ## Data generation
 
-TPC-H and TPC-DS data is generated with [tpcgen-cli](https://github.com/datafusion-contrib/tpcgen-rs), written in Rust. ClickBench data is downloaded from ClickHouse.
+TPC-H and TPC-DS data is generated with [tpcgen-cli](https://github.com/datafusion-contrib/tpcgen-rs), written in Rust. ClickBench data is downloaded from ClickHouse, always in full, so `--scale` is ignored.
 
 ```bash
 murebench generate --benchmark tpch --scale 1 --format parquet
 murebench generate --benchmark tpcds --scale 1 --format delta
-murebench generate --benchmark clickbench --scale 0.01 --format iceberg
+murebench generate --benchmark clickbench --format iceberg
 ```
 
 `--data` takes a local or mounted folder:
