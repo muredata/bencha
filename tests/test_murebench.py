@@ -56,12 +56,12 @@ def test_compare_refuses_different_scales():
 
 
 def test_tpch_query_11_fraction_follows_the_scale():
-    assert "* 0.0000100000" in queries.load("tpch", 10, "duckdb", [11])[11]
+    assert "* 0.0000100000" in queries.load("tpch", 10, "duckdb", [11])[11][0]
 
 
 def test_regular_expression_groups_follow_the_engine():
-    assert "'$1'" in queries.load("clickbench", 1, "spark", [29])[29]
-    assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29]
+    assert "'$1'" in queries.load("clickbench", 1, "spark", [29])[29][0]
+    assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29][0]
 
 
 @pytest.mark.parametrize("base", [Engine, Benchmark, DataGenerator])
@@ -72,6 +72,12 @@ def test_a_class_with_missing_methods_cannot_be_created(base):
 
 def test_every_benchmark_has_data():
     assert GENERATORS.keys() == BENCHMARKS.keys()
+
+
+def test_some_tpcds_queries_have_two_statements():
+    loaded = queries.load("tpcds", 1, "spark")
+    assert [n for n, parts in loaded.items() if len(parts) == 2] == [14, 23, 24, 39]
+    assert sum(len(parts) for parts in loaded.values()) == 103
 
 
 def test_unknown_query_number():
@@ -154,7 +160,7 @@ def test_fabric_spark_needs_the_session_of_fabric(monkeypatch):
 
 def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):
     pytest.importorskip("duckdb")
-    monkeypatch.setattr(queries, "load", lambda *_: {1: "SELECT nope", 2: "SELECT 1"})
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT nope"], 2: ["SELECT 1"]})
     assert main("run --platform duckdb --benchmark tpch --scale 0.01".split()) == 1
     assert "1 failed" in capsys.readouterr().out
 
@@ -167,7 +173,7 @@ def test_cli_reports_bad_input_without_a_traceback(capsys):
 @pytest.mark.parametrize("url", [False, True])
 def test_output_chooses_where_the_result_goes(tmp_path, monkeypatch, capsys, url):
     pytest.importorskip("duckdb")
-    monkeypatch.setattr(queries, "load", lambda *_: {1: "SELECT 1"})
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
     folder = tmp_path / "new" / "results"
     output = folder.as_uri() if url else str(folder)
     command = f"run --platform duckdb --benchmark tpch --scale {SCALE} --output {output}"

@@ -49,8 +49,8 @@ def run(
         for name, location in tables.items():
             engine.register(name, location, format)
         measured = []
-        for number, sql in statements.items():
-            measured.append(_measure(engine, number, sql, iterations))
+        for number, parts in statements.items():
+            measured.append(_measure(engine, number, parts, iterations))
             if on_query:
                 on_query(measured[-1])
     finally:
@@ -77,12 +77,12 @@ def run(
     return result
 
 
-def _measure(engine, number: int, sql: str, iterations: int) -> QueryResult:
+def _measure(engine, number: int, parts: list[str], iterations: int) -> QueryResult:
     times, rows, error = [], None, None
     try:
         for _ in range(iterations):
             start = perf_counter()
-            rows = engine.query(sql)
+            rows = sum(engine.query(sql) for sql in parts)
             times.append(perf_counter() - start)
     except Exception as e:
         error = f"{type(e).__name__}: {e}"
