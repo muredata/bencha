@@ -16,10 +16,10 @@ Each one runs on Parquet, Delta and Iceberg, except Iceberg on Databricks.
 |---|---|---|---|
 | `duckdb` | ✓ [sf10] | | |
 | `polars` | ✓ [sf10] | | |
-| `spark` | | | |
+| `spark` | ✓ [sf10] | | |
 | `sail` | ✓ [sf10] | | |
 | `fabric_spark` | ✓ [sf10] | | |
-| `databricks_spark` | | | |
+| `databricks_spark` | ✓ [sf10] | | |
 | `emr_spark` | | | |
 
 `fabric_spark` and `databricks_spark` run inside a notebook, and `emr_spark` inside [an EMR job](examples/emr_job.py).
