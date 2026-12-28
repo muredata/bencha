@@ -10,8 +10,8 @@ readme = "README.md"
 authors = [
     { name = "Mure Data" },
 ]
-# The code is MIT. The queries in benchmarks/sql are under the licences of the TPC and ClickBench.
-license = "MIT AND LicenseRef-TPC-EULA AND CC-BY-NC-SA-4.0"
+# The code is MIT. The queries in benchmarks/sql keep their own licences, in EULA.txt and NOTICE.txt.
+license = "MIT"
 license-files = [
     "LICENSE",
     "src/murebench/benchmarks/sql/EULA.txt",
