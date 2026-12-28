@@ -12,6 +12,8 @@ A job doesn't mount the lakehouse, so use its URL, abfss://...@onelake.dfs.fabri
     run --platform fabric_spark --benchmark tpch --data abfss://.../tpch_sf1
         --output abfss://.../results
 
+Parquet works there. Delta doesn't yet, because delta-rs refuses the certificate of OneLake.
+
 Databricks: create a job with a Python script task on a cluster:
 
     Source              Git provider, https://github.com/muredata/murebench, branch main
