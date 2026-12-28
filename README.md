@@ -2,8 +2,6 @@
 
 A tiny benchmarking toolbox for query engines.
 
-### Engines
-
 | Engine | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|---|
 | [`duckdb`](https://github.com/duckdb/duckdb) | ✓ [sf10] | ✓ [sf10] | ✓ |
