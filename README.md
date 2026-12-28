@@ -1,5 +1,7 @@
 # murebench
 
+<a href="https://github.com/muredata/murebench/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+
 A tiny benchmarking toolbox for query engines.
 
 | Engine | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
