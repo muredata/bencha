@@ -131,6 +131,16 @@ def test_run(platform, benchmark, format):
     assert load_result(outcome.id) == outcome
 
 
+@pytest.mark.parametrize("format", FORMATS)
+@pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
+def test_run_sail(benchmark, format):
+    pytest.importorskip("pysail")
+    outcome = run("sail", benchmark, SCALE, format, iterations=1)
+    # At this scale, TPC-DS query 12 divides by zero. Spark refuses that too.
+    expected = [12] if benchmark == "tpcds" else []
+    assert [q.query for q in outcome.queries if q.error] == expected
+
+
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
 @pytest.mark.parametrize("format", FORMATS)
 def test_run_spark(format):
@@ -318,8 +328,8 @@ def test_data_can_go_to_s3(bucket, monkeypatch, format):
     assert all(location.startswith(f"{data}/") for location in tables.values())
 
     monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
-    for platform in ("duckdb", "polars"):
-        pytest.importorskip(platform)
+    for platform in ("duckdb", "polars", "sail"):
+        pytest.importorskip("pysail" if platform == "sail" else platform)
         outcome = run(platform, "tpch", SCALE, format, iterations=1, data=data)
         assert [q.error for q in outcome.queries if q.error] == []
     with pytest.raises(ValueError, match="already has other data"):

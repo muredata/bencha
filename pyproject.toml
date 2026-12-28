@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "murebench"
 version = "0.1.0"
-description = "Tiny query engine benchmarks: TPC-H, TPC-DS and ClickBench on DuckDB, Polars and Spark"
+description = "Tiny query engine benchmarks: TPC-H, TPC-DS and ClickBench on DuckDB, Polars, Spark and Sail"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -23,10 +23,12 @@ duckdb = ["duckdb>=1.5"]
 polars = ["polars>=2.2", "polars-iceberg>=0.1"]
 # The Delta and Iceberg jars in engines.py are built for this Spark version.
 spark = ["pyspark>=4.1,<4.2"]
+# Not pyspark-client, because it overwrites the files of pyspark.
+sail = ["pysail>=0.8", "pyspark[connect]>=4.1,<4.2"]
 # Older versions of adlfs ignore the host and send OneLake tokens to public Azure. botocore[crt] is
 # for aws login.
 cloud = ["adlfs>=2024.7", "azure-identity>=1.17", "botocore[crt]", "s3fs>=2024.7"]
-all = ["murebench[duckdb,polars,spark,cloud]"]
+all = ["murebench[duckdb,polars,spark,sail,cloud]"]
 dev = ["murebench[all]", "moto[server]", "pytest", "ruff"]
 
 [project.scripts]
