@@ -48,6 +48,7 @@ class RunResult:
 def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:
     """Create the folder that results go to, so that a bad one fails before a long run."""
     location = str(output or _default())
+    storage.check_lakehouse(location)
     filesystem, folder = _filesystem(location)
     if location.startswith("s3://"):
         # Otherwise create_dir would create a bucket that is missing, such as a misspelled one.

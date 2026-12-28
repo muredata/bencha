@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..paths import home
-from ..storage import filesystem, is_url
+from ..storage import check_lakehouse, filesystem, is_url
 from .base import DataGenerator
 from .clickbench import ClickBenchGenerator
 from .formats import FORMATS, add_delta, add_iceberg
@@ -127,6 +127,7 @@ def _location(data: str | Path) -> str:
         return location
     if "://" in location:
         raise ValueError(f"The data must go to a folder, s3:// or abfss://, not {data}")
+    check_lakehouse(location)
     # Keep symbolic links, because the real path of a mount can change between sessions.
     return os.path.abspath(os.path.expanduser(data))
 

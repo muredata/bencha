@@ -44,9 +44,10 @@ These options are for TPC-H and TPC-DS. Give `run` the same ones to use that dat
 `--data` chooses where the tables go, and later runs reuse them:
 
 - **Local**: `./data/tpch_sf1`
-- **Microsoft Fabric**: `/lakehouse/default/Tables/tpch_sf1` or `/lakehouse/default/Files/tpch_sf1`
+- **Microsoft Fabric**: `/lakehouse/default/Tables/tpch_sf1` or `/lakehouse/default/Files/tpch_sf1` in a notebook, and the OneLake URL in a job
 - **Databricks**: `/Volumes/main/bench/tpch_sf1`
-- **Azure or OneLake**: `abfss://container@account.dfs.core.windows.net/tpch_sf1`
+- **Azure**: `abfss://container@account.dfs.core.windows.net/tpch_sf1`
+- **OneLake**: `abfss://workspace@onelake.dfs.fabric.microsoft.com/name.Lakehouse/Files/tpch_sf1`
 - **Amazon S3**: `s3://bucket/tpch_sf1`
 
 ## Engine settings

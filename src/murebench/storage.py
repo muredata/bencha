@@ -1,5 +1,6 @@
 """Folders for data, local or in cloud storage as s3:// or abfss:// URLs."""
 
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from fsspec import AbstractFileSystem
@@ -10,6 +11,16 @@ from .credentials import azure_account, azure_key, azure_token
 
 def is_url(location: str) -> bool:
     return location.startswith(("s3://", "abfss://"))
+
+
+def check_lakehouse(location: str) -> None:
+    """Refuse a lakehouse that isn't mounted. Its files would go to a local disk and be lost."""
+    mount = Path("/lakehouse/default")
+    if Path(location).is_relative_to(mount) and not mount.exists():
+        raise ValueError(
+            f"There is no {mount} here, because Fabric only mounts it in notebooks. "
+            "Use the abfss:// URL of the lakehouse"
+        )
 
 
 def filesystem(location: str) -> AbstractFileSystem:
