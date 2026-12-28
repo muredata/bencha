@@ -23,11 +23,15 @@ def run(
     iterations: int = 3,
     on_query: Callable[[QueryResult], None] | None = None,
     output: str | Path | None = None,
+    data: str | Path | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
     The JSON goes to output, a folder or a URL such as s3://bucket/results. The default is the
     results folder in the murebench home.
+
+    The tables are read from data, a local or mounted folder, and created there if it is empty.
+    The default is a folder in the murebench home.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -38,15 +42,15 @@ def run(
         raise ValueError("Iterations must be at least 1")
     folder = open_folder(output)
 
-    tables = generate(benchmark, scale, format)
+    tables = generate(benchmark, scale, format, data)
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     engine = ENGINES[platform]()
     try:
         for name, location in tables.items():
             engine.register(name, location, format)
         measured = []
-        for number, sql in statements.items():
-            measured.append(_measure(engine, number, sql, iterations))
+        for number, parts in statements.items():
+            measured.append(_measure(engine, number, parts, iterations))
             if on_query:
                 on_query(measured[-1])
     finally:
@@ -67,17 +71,18 @@ def run(
         total_seconds=sum(q.seconds for q in measured if q.error is None),
         failed=sum(q.error is not None for q in measured),
         queries=measured,
+        engine_settings=engine.settings,
     )
     save(result, *folder)
     return result
 
 
-def _measure(engine, number: int, sql: str, iterations: int) -> QueryResult:
+def _measure(engine, number: int, parts: list[str], iterations: int) -> QueryResult:
     times, rows, error = [], None, None
     try:
         for _ in range(iterations):
             start = perf_counter()
-            rows = engine.query(sql)
+            rows = sum(engine.query(sql) for sql in parts)
             times.append(perf_counter() - start)
     except Exception as e:
         error = f"{type(e).__name__}: {e}"

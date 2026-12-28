@@ -1,9 +1,11 @@
 import shutil
+from unittest.mock import MagicMock
 
 import pytest
 
 from murebench import (
     BENCHMARKS,
+    ENGINES,
     FORMATS,
     QueryResult,
     RunResult,
@@ -54,12 +56,12 @@ def test_compare_refuses_different_scales():
 
 
 def test_tpch_query_11_fraction_follows_the_scale():
-    assert "* 0.0000100000" in queries.load("tpch", 10, "duckdb", [11])[11]
+    assert "* 0.0000100000" in queries.load("tpch", 10, "duckdb", [11])[11][0]
 
 
 def test_regular_expression_groups_follow_the_engine():
-    assert "'$1'" in queries.load("clickbench", 1, "spark", [29])[29]
-    assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29]
+    assert "'$1'" in queries.load("clickbench", 1, "spark", [29])[29][0]
+    assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29][0]
 
 
 @pytest.mark.parametrize("base", [Engine, Benchmark, DataGenerator])
@@ -70,6 +72,12 @@ def test_a_class_with_missing_methods_cannot_be_created(base):
 
 def test_every_benchmark_has_data():
     assert GENERATORS.keys() == BENCHMARKS.keys()
+
+
+def test_some_tpcds_queries_have_two_statements():
+    loaded = queries.load("tpcds", 1, "spark")
+    assert [n for n, parts in loaded.items() if len(parts) == 2] == [14, 23, 24, 39]
+    assert sum(len(parts) for parts in loaded.values()) == 103
 
 
 def test_unknown_query_number():
@@ -117,9 +125,42 @@ def test_run_spark(format):
     assert outcome.failed == 0
 
 
+@pytest.fixture
+def fabric_session(monkeypatch):
+    sql = pytest.importorskip("pyspark.sql")
+    session = MagicMock(version="4.1.1.5.5")
+    session.conf.get = {"spark.native.enabled": "true"}.get
+    monkeypatch.setattr(sql.SparkSession, "getActiveSession", lambda: session)
+    return session
+
+
+def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(fabric_session):
+    engine = ENGINES["fabric_spark"]()
+    assert engine.settings["spark.native.enabled"] == "true"
+    assert engine.settings["spark.executor.cores"] is None
+
+    load = fabric_session.read.format.return_value.load
+    engine.register("orders", "/lakehouse/default/Tables/tpch_sf1/orders", "delta")
+    load.assert_called_with("Tables/tpch_sf1/orders")
+    engine.register("orders", "file:///lakehouse/default/Files/a.metadata.json", "iceberg")
+    load.assert_called_with("file:///lakehouse/default/Files/a.metadata.json")
+    with pytest.raises(ValueError, match="not in /lakehouse/default/"):
+        engine.register("orders", "/home/me/orders", "parquet")
+
+    engine.close()
+    fabric_session.stop.assert_not_called()
+
+
+def test_fabric_spark_needs_the_session_of_fabric(monkeypatch):
+    sql = pytest.importorskip("pyspark.sql")
+    monkeypatch.setattr(sql.SparkSession, "getActiveSession", lambda: None)
+    with pytest.raises(ValueError, match="inside a Fabric notebook"):
+        ENGINES["fabric_spark"]()
+
+
 def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):
     pytest.importorskip("duckdb")
-    monkeypatch.setattr(queries, "load", lambda *_: {1: "SELECT nope", 2: "SELECT 1"})
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT nope"], 2: ["SELECT 1"]})
     assert main("run --platform duckdb --benchmark tpch --scale 0.01".split()) == 1
     assert "1 failed" in capsys.readouterr().out
 
@@ -132,7 +173,7 @@ def test_cli_reports_bad_input_without_a_traceback(capsys):
 @pytest.mark.parametrize("url", [False, True])
 def test_output_chooses_where_the_result_goes(tmp_path, monkeypatch, capsys, url):
     pytest.importorskip("duckdb")
-    monkeypatch.setattr(queries, "load", lambda *_: {1: "SELECT 1"})
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
     folder = tmp_path / "new" / "results"
     output = folder.as_uri() if url else str(folder)
     command = f"run --platform duckdb --benchmark tpch --scale {SCALE} --output {output}"
@@ -168,3 +209,58 @@ def test_url_options_stay_at_the_end():
         join("s3://bucket/a/?region=eu-west-1", "b.json") == "s3://bucket/a/b.json?region=eu-west-1"
     )
     assert join("/what?/a", "b.json") == "/what?/a/b.json"
+
+
+@pytest.mark.parametrize("format", FORMATS)
+def test_data_chooses_where_the_tables_go(tmp_path, monkeypatch, format):
+    folder = tmp_path / "it's my data" / "tpch"
+    command = f"--benchmark tpch --scale {SCALE} --format {format} --data".split()
+    assert main(["generate", *command, str(folder)]) == 0
+    tables = {p.name for p in folder.iterdir() if p.is_dir() and p.name[0] != "_"}
+    assert len(tables) == 8
+    assert all((folder / t / "_delta_log").is_dir() == (format == "delta") for t in tables)
+
+    monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
+    for platform in ("duckdb", "polars"):
+        pytest.importorskip(platform)
+        assert run(platform, "tpch", SCALE, format, iterations=1, data=folder).failed == 0
+
+
+def test_data_of_another_benchmark_or_scale_is_refused(tmp_path):
+    generate("tpch", SCALE, data=tmp_path)
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpch", 1, data=tmp_path)
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpcds", SCALE, data=tmp_path)
+
+
+def test_a_folder_with_other_files_is_left_alone(tmp_path, capsys):
+    (tmp_path / "mine.txt").write_text("keep")
+    assert main(["generate", "--benchmark", "tpch", "--data", str(tmp_path)]) == 2
+    assert "has other files" in capsys.readouterr().err
+    assert [p.name for p in tmp_path.iterdir()] == ["mine.txt"]
+
+
+def test_an_interrupted_run_never_looks_complete(tmp_path, monkeypatch):
+    def interrupted(self, root, scale):
+        (root / "orders").mkdir()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(GENERATORS["tpch"], "create", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        generate("tpch", SCALE, data=tmp_path)
+    with pytest.raises(ValueError, match="not finished"):
+        generate("tpch", SCALE, data=tmp_path)
+
+
+def test_data_does_not_take_urls_yet():
+    with pytest.raises(ValueError, match="local or mounted"):
+        generate("tpch", SCALE, data="s3://bucket/tpch")
+
+
+def test_an_interrupted_delta_conversion_is_finished(tmp_path):
+    tables = generate("tpch", SCALE, data=tmp_path)
+    log = tmp_path / "customer" / "_delta_log"
+    log.mkdir()
+    assert generate("tpch", SCALE, "delta", data=tmp_path) == tables
+    assert list(log.glob("*.json"))

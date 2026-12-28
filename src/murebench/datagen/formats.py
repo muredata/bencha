@@ -17,8 +17,11 @@ def add_delta(tables: dict[str, Path]) -> None:
     from deltalake import convert_to_deltalake
 
     for path in tables.values():
-        if not (path / "_delta_log").exists():
-            convert_to_deltalake(str(path))
+        # An interrupted conversion can leave an empty log folder.
+        if not any(path.glob("_delta_log/*.json")):
+            # Mounted folders, such as the Fabric lakehouse, lack the rename that protects a table
+            # from other writers. Nothing else writes to this one.
+            convert_to_deltalake(str(path), storage_options={"allow_unsafe_rename": "true"})
 
 
 def add_iceberg(root: Path, tables: dict[str, Path]) -> dict[str, str]:
@@ -34,7 +37,7 @@ def add_iceberg(root: Path, tables: dict[str, Path]) -> dict[str, str]:
         for name, path in tables.items():
             files = sorted(path.glob("*.parquet"))
             table = catalog.create_table(f"_iceberg.{name}", schema=pq.read_schema(files[0]))
-            table.add_files([str(file) for file in files])
+            table.add_files([file.as_uri() for file in files])
             locations[name] = table.metadata_location
         index.write_text(json.dumps(locations, indent=2))
     return json.loads(index.read_text())

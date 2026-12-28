@@ -8,7 +8,10 @@ class Benchmark(ABC):
 
     @abstractmethod
     def queries(self, numbers: list[int], scale: float) -> dict[int, str]:
-        """Return {number: SQL} for these query numbers, which are known to exist."""
+        """Return {number: SQL} for these query numbers, which are known to exist.
+
+        A query can have more than one statement, separated by semicolons.
+        """
 
     def select(self, only: list[int] | None = None) -> list[int]:
         """Return the query numbers to run, in order: all of them, or only the given ones."""
