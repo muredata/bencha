@@ -22,7 +22,7 @@ A tiny benchmarking toolbox for query engines.
 
 Note: tested with snappy Parquet. Pending: Delta, Iceberg, zstd and larger scales.
 
-## Usage
+### Usage
 
 ```bash
 # Create the data in a local folder, s3:// or abfss://, and run on it
