@@ -37,7 +37,7 @@ murebench results
 murebench compare FIRST_ID SECOND_ID
 ```
 
-The [reference](docs/reference.md) has all the options, paths and credentials.
+See the [docs](docs/reference.md) (WIP) for options, paths and credentials.
 
 ## Getting started
 
