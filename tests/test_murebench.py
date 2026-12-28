@@ -336,7 +336,7 @@ def test_data_of_another_benchmark_or_scale_is_refused(tmp_path):
 
 def test_data_from_before_the_layout_options_is_refused(tmp_path):
     (tmp_path / "_murebench.json").write_text(json.dumps({"benchmark": "tpch", "scale": SCALE}))
-    with pytest.raises(ValueError, match="'row_group_mb': 128, 'files': 1"):
+    with pytest.raises(ValueError, match="'row_group_mb': 128, 'files': 'auto'"):
         generate("tpch", SCALE, data=tmp_path)
 
 
@@ -359,6 +359,16 @@ def test_the_layout_options_shape_the_files(tmp_path, benchmark, table, format):
     engine.register(table, location, format)
     [rows] = engine.connection.execute(f"SELECT count(*) FROM {table}").fetchone()
     assert rows == sum(file.metadata.num_rows for file in files)
+
+
+@pytest.mark.parametrize(
+    "benchmark, table, files", [("tpch", "lineitem", 18), ("tpcds", "item", 1)]
+)
+def test_the_number_of_files_follows_the_table_size(benchmark, table, files):
+    generator = GENERATORS[benchmark]()
+    assert table in generator.tables_by_files(10, "auto")[files]
+    assert list(generator.tables_by_files(SCALE, "auto")) == [1]
+    assert list(generator.tables_by_files(10, 4)) == [4]
 
 
 @pytest.mark.parametrize("option", ["row_group_mb", "files"])

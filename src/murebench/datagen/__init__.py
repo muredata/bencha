@@ -22,7 +22,7 @@ GENERATORS: dict[str, type[DataGenerator]] = {
     "clickbench": ClickBenchGenerator,
 }
 
-DEFAULT_LAYOUT = {"row_group_mb": 128, "files": 1}
+DEFAULT_LAYOUT = {"row_group_mb": 128, "files": "auto"}
 
 
 def resolve_scale(benchmark: str, scale: float) -> float:
@@ -39,7 +39,9 @@ def resolve_scale(benchmark: str, scale: float) -> float:
     return scale
 
 
-def resolve_layout(benchmark: str, row_group_mb: int | None, files: int | None) -> dict[str, int]:
+def resolve_layout(
+    benchmark: str, row_group_mb: int | None, files: int | str | None
+) -> dict[str, int | str]:
     """Return the layout of the Parquet files, or nothing if the benchmark has only one."""
     given = {"row_group_mb": row_group_mb, "files": files}
     given = {name: value for name, value in given.items() if value is not None}
@@ -48,9 +50,10 @@ def resolve_layout(benchmark: str, row_group_mb: int | None, files: int | None) 
             message = f"{benchmark} keeps its original files. Ignoring {', '.join(given)}."
             warnings.warn(message, stacklevel=3)  # Points at the caller of run or generate.
         return {}
-    if any(value < 1 for value in given.values()):
+    layout = DEFAULT_LAYOUT | given
+    if any(value != "auto" and value < 1 for value in layout.values()):
         raise ValueError("Row group size and files must be at least 1")
-    return DEFAULT_LAYOUT | given
+    return layout
 
 
 def generate(
@@ -59,7 +62,7 @@ def generate(
     format: str = "parquet",
     data: str | Path | None = None,
     row_group_mb: int | None = None,
-    files: int | None = None,
+    files: int | str | None = None,
 ) -> dict[str, str]:
     """Create the data if it is missing. Return {table: location} for the format.
 
@@ -67,7 +70,8 @@ def generate(
     The default is a folder per benchmark, scale and layout in the murebench home.
 
     For TPC-H and TPC-DS, row_group_mb is the size of the Parquet row groups before compression
-    (default 128). files is the number of files per table (default 1, small tables can get fewer).
+    (default 128). files is the number of files per table, though small tables can get fewer. The
+    default, auto, splits each table into files of about 128 MB.
     """
     scale = resolve_scale(benchmark, scale)
     layout = resolve_layout(benchmark, row_group_mb, files)
@@ -93,7 +97,7 @@ def generate(
 
 
 def _default_folder(
-    benchmark: str, scale: float, layout: dict[str, int], create: Callable[[Path], None]
+    benchmark: str, scale: float, layout: dict[str, int | str], create: Callable[[Path], None]
 ) -> str:
     """Return the folder in the murebench home. Create it with the data if it is missing."""
     name = f"sf{scale:g}" + "".join(f"-{option}-{value}" for option, value in layout.items())

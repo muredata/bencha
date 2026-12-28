@@ -27,7 +27,7 @@ def run(
     output: str | Path | None = None,
     data: str | Path | None = None,
     row_group_mb: int | None = None,
-    files: int | None = None,
+    files: int | str | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
