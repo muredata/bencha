@@ -25,4 +25,5 @@ from pyspark.sql import SparkSession  # noqa: E402
 from murebench.cli import main  # noqa: E402
 
 SparkSession.builder.getOrCreate()
-sys.exit(main())
+if code := main():
+    sys.exit(code)  # Databricks also takes sys.exit(0) as a failure.
