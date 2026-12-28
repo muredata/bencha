@@ -2,7 +2,13 @@
 
 from .base import Engine
 from .duckdb import DuckDB
+from .fabric_spark import FabricSpark
 from .polars import Polars
 from .spark import Spark
 
-ENGINES: dict[str, type[Engine]] = {"duckdb": DuckDB, "polars": Polars, "spark": Spark}
+ENGINES: dict[str, type[Engine]] = {
+    "duckdb": DuckDB,
+    "polars": Polars,
+    "spark": Spark,
+    "fabric_spark": FabricSpark,
+}
