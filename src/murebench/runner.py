@@ -3,6 +3,7 @@ import platform as machine
 from collections.abc import Callable
 from datetime import datetime, timezone
 from importlib.metadata import version
+from pathlib import Path
 from statistics import median
 from time import perf_counter
 from uuid import uuid4
@@ -10,7 +11,7 @@ from uuid import uuid4
 from . import queries
 from .datagen import generate
 from .engines import ENGINES
-from .results import QueryResult, RunResult, save
+from .results import QueryResult, RunResult, open_folder, save
 
 
 def run(
@@ -21,8 +22,12 @@ def run(
     only: list[int] | None = None,
     iterations: int = 3,
     on_query: Callable[[QueryResult], None] | None = None,
+    output: str | Path | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
+
+    The JSON goes to output, a folder or a URL such as s3://bucket/results. The default is the
+    results folder in the murebench home.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -31,6 +36,7 @@ def run(
         raise ValueError(f"Unknown platform {platform!r}, choose from {', '.join(ENGINES)}")
     if iterations < 1:
         raise ValueError("Iterations must be at least 1")
+    folder = open_folder(output)
 
     tables = generate(benchmark, scale, format)
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
@@ -62,7 +68,7 @@ def run(
         failed=sum(q.error is not None for q in measured),
         queries=measured,
     )
-    save(result)
+    save(result, *folder)
     return result
 
 
