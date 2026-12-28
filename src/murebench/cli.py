@@ -26,7 +26,7 @@ def _parser() -> argparse.ArgumentParser:
 
     data = argparse.ArgumentParser(add_help=False)
     data.add_argument("--benchmark", required=True, choices=BENCHMARKS)
-    data.add_argument("--scale", type=float, default=1, help="1 is about 1 GB for TPC (default 1)")
+    data.add_argument("--scale", type=float, default=1, help="TPC only, 1 is about 1 GB (default)")
     data.add_argument("--format", default="parquet", choices=FORMATS)
     data.add_argument("--data", help="folder for the tables, reused if it already has them")
 

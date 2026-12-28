@@ -1,6 +1,8 @@
 import shutil
 from unittest.mock import MagicMock
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 from murebench import (
@@ -17,7 +19,7 @@ from murebench import (
 )
 from murebench.benchmarks import Benchmark
 from murebench.cli import main
-from murebench.datagen import GENERATORS, DataGenerator
+from murebench.datagen import GENERATORS, DataGenerator, clickbench
 from murebench.engines import Engine
 from murebench.results import join, saved_results
 
@@ -97,9 +99,20 @@ def test_scale_must_be_positive(scale):
         generate("tpch", scale)
 
 
-def test_clickbench_has_no_scale_above_1():
-    with pytest.raises(ValueError, match="at most 1"):
-        generate("clickbench", 2)
+def test_clickbench_ignores_the_scale_with_a_warning(monkeypatch, tmp_path):
+    def download(url, target):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        pq.write_table(pa.table({"EventDate": pa.array([15901], pa.uint16())}), target)
+        return target
+
+    pytest.importorskip("duckdb")
+    monkeypatch.setattr(clickbench, "FILES", 2)
+    monkeypatch.setattr(clickbench, "download", download)
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT EventDate FROM hits"]})
+    with pytest.warns(UserWarning, match="using the full dataset") as caught:
+        outcome = run("duckdb", "clickbench", SCALE, iterations=1, data=tmp_path)
+    assert [w.filename for w in caught] == [__file__]
+    assert (outcome.scale, outcome.queries[0].rows) == (1, 2)
 
 
 def test_iceberg_metadata_is_built_once():
