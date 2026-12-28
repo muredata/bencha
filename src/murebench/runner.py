@@ -30,8 +30,8 @@ def run(
     The JSON goes to output, a folder or a URL such as s3://bucket/results. The default is the
     results folder in the murebench home.
 
-    The tables are read from data, a local or mounted folder, and created there if it is empty.
-    The default is a folder in the murebench home.
+    The tables are read from data, a folder or an s3:// or abfss:// URL, and created there if it is
+    empty. The default is a folder in the murebench home.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.

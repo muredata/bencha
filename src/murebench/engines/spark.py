@@ -1,6 +1,7 @@
 import logging
 import os
 
+from ..storage import is_url, spark_options
 from .base import Engine
 
 
@@ -45,6 +46,10 @@ class Spark(Engine):
         return session
 
     def register(self, name: str, location: str, format: str) -> None:
+        if self.owned and is_url(location):
+            raise ValueError("spark can read URLs only on a platform that already has a session")
+        for setting, value in spark_options(location).items():
+            self.session.conf.set(setting, value)
         self.session.read.format(format).load(location).createOrReplaceTempView(name)
 
     def query(self, sql: str) -> int:

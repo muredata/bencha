@@ -18,8 +18,8 @@ class FabricSpark(Spark):
     def register(self, name: str, location: str, format: str) -> None:
         # Python sees the lakehouse as a mounted folder. Spark takes paths relative to it and reads
         # OneLake directly. Iceberg metadata has full URLs to the mount, so that one stays.
-        if format != "iceberg":
+        if format != "iceberg" and not location.startswith("abfss://"):
             if not location.startswith(self.lakehouse):
-                raise ValueError(f"{location} is not in {self.lakehouse}, the default lakehouse")
+                raise ValueError(f"{location} is not abfss:// and not in {self.lakehouse}")
             location = location.removeprefix(self.lakehouse)
         super().register(name, location, format)

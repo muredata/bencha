@@ -1,3 +1,4 @@
+from ..storage import iceberg_options, options
 from .base import Engine
 
 
@@ -14,11 +15,14 @@ class Polars(Engine):
 
     def register(self, name: str, location: str, format: str) -> None:
         if format == "parquet":
-            frame = self.polars.scan_parquet(f"{location}/*.parquet")
+            frame = self.polars.scan_parquet(
+                f"{location}/*.parquet", storage_options=options(location)
+            )
         elif format == "delta":
-            frame = self.polars.scan_delta(location)
+            frame = self.polars.scan_delta(location, storage_options=options(location))
         else:
-            frame = self.polars.scan_iceberg(location)
+            settings = iceberg_options(location)
+            frame = self.polars.scan_iceberg(location, storage_options=settings)
         self.context.register(name, frame)
 
     def query(self, sql: str) -> int:
