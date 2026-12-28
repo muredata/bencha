@@ -23,11 +23,15 @@ def run(
     iterations: int = 3,
     on_query: Callable[[QueryResult], None] | None = None,
     output: str | Path | None = None,
+    data: str | Path | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
     The JSON goes to output, a folder or a URL such as s3://bucket/results. The default is the
     results folder in the murebench home.
+
+    The tables are read from data, a local or mounted folder, and created there if it is empty.
+    The default is a folder in the murebench home.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -38,7 +42,7 @@ def run(
         raise ValueError("Iterations must be at least 1")
     folder = open_folder(output)
 
-    tables = generate(benchmark, scale, format)
+    tables = generate(benchmark, scale, format, data)
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     engine = ENGINES[platform]()
     try:

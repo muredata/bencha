@@ -168,3 +168,58 @@ def test_url_options_stay_at_the_end():
         join("s3://bucket/a/?region=eu-west-1", "b.json") == "s3://bucket/a/b.json?region=eu-west-1"
     )
     assert join("/what?/a", "b.json") == "/what?/a/b.json"
+
+
+@pytest.mark.parametrize("format", FORMATS)
+def test_data_chooses_where_the_tables_go(tmp_path, monkeypatch, format):
+    folder = tmp_path / "it's my data" / "tpch"
+    command = f"--benchmark tpch --scale {SCALE} --format {format} --data".split()
+    assert main(["generate", *command, str(folder)]) == 0
+    tables = {p.name for p in folder.iterdir() if p.is_dir() and p.name[0] != "_"}
+    assert len(tables) == 8
+    assert all((folder / t / "_delta_log").is_dir() == (format == "delta") for t in tables)
+
+    monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
+    for platform in ("duckdb", "polars"):
+        pytest.importorskip(platform)
+        assert run(platform, "tpch", SCALE, format, iterations=1, data=folder).failed == 0
+
+
+def test_data_of_another_benchmark_or_scale_is_refused(tmp_path):
+    generate("tpch", SCALE, data=tmp_path)
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpch", 1, data=tmp_path)
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpcds", SCALE, data=tmp_path)
+
+
+def test_a_folder_with_other_files_is_left_alone(tmp_path, capsys):
+    (tmp_path / "mine.txt").write_text("keep")
+    assert main(["generate", "--benchmark", "tpch", "--data", str(tmp_path)]) == 2
+    assert "has other files" in capsys.readouterr().err
+    assert [p.name for p in tmp_path.iterdir()] == ["mine.txt"]
+
+
+def test_an_interrupted_run_never_looks_complete(tmp_path, monkeypatch):
+    def interrupted(self, root, scale):
+        (root / "orders").mkdir()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(GENERATORS["tpch"], "create", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        generate("tpch", SCALE, data=tmp_path)
+    with pytest.raises(ValueError, match="not finished"):
+        generate("tpch", SCALE, data=tmp_path)
+
+
+def test_data_does_not_take_urls_yet():
+    with pytest.raises(ValueError, match="local or mounted"):
+        generate("tpch", SCALE, data="s3://bucket/tpch")
+
+
+def test_an_interrupted_delta_conversion_is_finished(tmp_path):
+    tables = generate("tpch", SCALE, data=tmp_path)
+    log = tmp_path / "customer" / "_delta_log"
+    log.mkdir()
+    assert generate("tpch", SCALE, "delta", data=tmp_path) == tables
+    assert list(log.glob("*.json"))
