@@ -16,8 +16,8 @@ class SparkSQL(Engine):
     def register(self, name: str, location: str, format: str) -> None:
         self.session.read.format(format).load(location).createOrReplaceTempView(name)
 
-    def query(self, sql: str) -> int:
-        return len(self.session.sql(sql).collect())
+    def query(self, sql: str) -> list[tuple]:
+        return self.session.sql(sql).collect()
 
 
 class Spark(SparkSQL):
@@ -67,7 +67,7 @@ class Spark(SparkSQL):
             self.storage = CloudStorage(self.session, location)
         super().register(name, location, format)
 
-    def query(self, sql: str) -> int:
+    def query(self, sql: str) -> list[tuple]:
         if self.storage:
             self.storage.renew()  # a few milliseconds
         return super().query(sql)

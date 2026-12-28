@@ -9,6 +9,7 @@ class QueryComparison:
     first: float | None
     second: float | None
     same_rows: bool | None  # None if the query failed in either run
+    same_values: bool | None  # None also if either run is from before the digests
 
 
 @dataclass
@@ -56,4 +57,6 @@ def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple]:
 
 def _compare_query(a: QueryResult, b: QueryResult) -> QueryComparison:
     finished = a.error is None and b.error is None
-    return QueryComparison(a.query, a.seconds, b.seconds, a.rows == b.rows if finished else None)
+    same_rows = a.rows == b.rows if finished else None
+    same_values = a.digest == b.digest if finished and a.digest and b.digest else None
+    return QueryComparison(a.query, a.seconds, b.seconds, same_rows, same_values)

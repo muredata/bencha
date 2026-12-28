@@ -16,6 +16,7 @@ class QueryResult:
     times: list[float]
     rows: int | None
     error: str | None
+    digest: str | None = None  # of the values. Older results don't have it.
 
 
 @dataclass

@@ -48,10 +48,10 @@ class DuckDB(Engine):
         [version] = self.connection.execute(extensions, [format]).fetchone()
         return f"{format} extension {version}"
 
-    def query(self, sql: str) -> int:
+    def query(self, sql: str) -> list[tuple]:
         if self.renew:
             self._sign_in(self.renew)  # less than a millisecond
-        return len(self.connection.execute(sql).fetchall())
+        return self.connection.execute(sql).fetchall()
 
     def close(self) -> None:
         self.connection.close()

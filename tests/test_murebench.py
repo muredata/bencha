@@ -2,6 +2,8 @@ import json
 import os
 import shutil
 from dataclasses import asdict, replace
+from datetime import date
+from decimal import Decimal
 from unittest.mock import MagicMock
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
@@ -26,6 +28,7 @@ from murebench import (
 from murebench.benchmarks import Benchmark
 from murebench.cli import main
 from murebench.datagen import GENERATORS, DataGenerator, clickbench
+from murebench.digest import digest
 from murebench.engines import Engine
 from murebench.results import join, saved_results
 
@@ -75,6 +78,34 @@ def test_compare_tells_the_versions_that_differ():
     assert compare(old, replace(old, files=4)).versions == {"files": (None, 4)}
 
 
+def test_the_digest_ignores_types_rounding_and_row_order():
+    first = digest([[(1, "a", Decimal("0.049985"), None), (2, "b", 1234.56, date(1995, 1, 1))]])
+    second = digest([[(2, "b", 1234.5600001, date(1995, 1, 1)), (1, "a", 0.0499853, None)]])
+    assert first == second
+    assert digest([[(-0.001,)]]) == digest([[(Decimal(0),)]])
+
+
+def test_the_digest_sees_different_values():
+    assert digest([[(1234.5,)]]) != digest([[(1235.5,)]])
+    assert digest([[(1234567,)]]) != digest([[(1234568,)]])
+    assert digest([[(1, 2)]]) != digest([[(2, 1)]])
+    assert digest([[(1,)], []]) != digest([[], [(1,)]])
+
+
+def test_compare_warns_about_different_values(tmp_path, capsys):
+    def compared(first, second):
+        for name, value in (("a", first), ("b", second)):
+            run = result([1])
+            run.queries[0].digest = value
+            (tmp_path / f"{name}.json").write_text(json.dumps(asdict(run)))
+        assert main(["compare", str(tmp_path / "a.json"), str(tmp_path / "b.json")]) == 0
+        return capsys.readouterr().out
+
+    assert "1.00x  different values\n" in compared("x", "y")
+    assert "values" not in compared("x", "x")
+    assert "Some values were not compared" in compared("x", None)
+
+
 def test_a_result_from_before_the_versions_still_loads(tmp_path):
     old = asdict(result([1]))
     for name in (
@@ -87,6 +118,7 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "compression",
     ):
         del old[name]
+    del old["queries"][0]["digest"]
     file = tmp_path / "old.json"
     file.write_text(json.dumps(old))
     assert load_result(file) == result([1])
@@ -169,6 +201,13 @@ def test_run(platform, benchmark, format):
     versions = {"parquet": None, "delta": "reader 1, writer 2", "iceberg": "2"}
     assert outcome.format_version == versions[format]
     assert (outcome.reader is None) == (format == "parquet")
+
+
+def test_engines_agree_on_the_values_of_tpch():
+    pytest.importorskip("duckdb")
+    pytest.importorskip("polars")
+    first, second = (run(p, "tpch", SCALE, iterations=1) for p in ("duckdb", "polars"))
+    assert all(query.same_values for query in compare(first, second).queries)
 
 
 @pytest.mark.parametrize("format", FORMATS)

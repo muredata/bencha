@@ -12,6 +12,7 @@ from uuid import uuid4
 from . import queries
 from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
+from .digest import digest
 from .engines import ENGINES
 from .results import QueryResult, RunResult, open_folder, save
 
@@ -91,13 +92,16 @@ def run(
 
 
 def _measure(engine, number: int, parts: list[str], iterations: int) -> QueryResult:
-    times, rows, error = [], None, None
+    times, rows, values, error = [], None, None, None
     try:
         for _ in range(iterations):
+            answers = None  # Don't keep two answers in memory.
             start = perf_counter()
-            rows = sum(engine.query(sql) for sql in parts)
+            answers = [engine.query(sql) for sql in parts]
             times.append(perf_counter() - start)
+            rows = sum(len(answer) for answer in answers)
+        values = digest([engine.rows(answer) for answer in answers])
     except Exception as e:
         error = f"{type(e).__name__}: {e}"
     seconds = median(times) if error is None else None
-    return QueryResult(number, seconds, times, rows, error)
+    return QueryResult(number, seconds, times, rows, error, values)
