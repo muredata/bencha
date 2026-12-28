@@ -42,6 +42,7 @@ class RunResult:
     row_group_mb: int | None = None  # None for ClickBench, which keeps its original files
     files: int | str | None = None  # per table, or auto
     compression: str | None = None
+    config: dict = field(default_factory=dict)  # given by the user, with the secrets hidden
 
 
 def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:

@@ -10,6 +10,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from . import queries
+from .config import hide_secrets, load_config
 from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
 from .digest import digest
@@ -30,6 +31,7 @@ def run(
     row_group_mb: int | None = None,
     files: int | str | None = None,
     compression: str | None = None,
+    config: dict | str | Path | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
@@ -40,6 +42,9 @@ def run(
     empty. The default is a folder in the murebench home. See generate for row_group_mb, files
     and compression.
 
+    The config has settings of the engine by name, such as {"threads": 4} for DuckDB. It can also be
+    the path or URL of a JSON file. The result keeps it, without the values that look like secrets.
+
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
     """
@@ -49,13 +54,15 @@ def run(
         raise ValueError("Iterations must be at least 1")
     scale = resolve_scale(benchmark, scale)
     layout = resolve_layout(benchmark, row_group_mb, files, compression)
+    config = load_config(config)
     folder = open_folder(output)
 
-    tables = generate(benchmark, scale, format, data, **layout)
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
-    # All the tables are made together, so any of them will do.
-    table_version = format_version(next(iter(tables.values())), format)
-    with closing(ENGINES[platform]()) as engine:
+    # The engine starts first, so that a bad config fails before the data is generated.
+    with closing(ENGINES[platform](config)) as engine:
+        tables = generate(benchmark, scale, format, data, **layout)
+        # All the tables are made together, so any of them will do.
+        table_version = format_version(next(iter(tables.values())), format)
         for name, location in tables.items():
             engine.register(name, location, format)
         # Every engine reads Parquet on its own.
@@ -85,6 +92,7 @@ def run(
         runtime_version=engine.runtime_version,
         format_version=table_version,
         reader=reader,
+        config=hide_secrets(config),
         **layout,
     )
     save(result, *folder)

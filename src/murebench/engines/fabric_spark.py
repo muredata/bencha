@@ -14,8 +14,8 @@ class FabricSpark(Spark):
     runtimes = {"3.5": "1.3", "4.1": "2.0"}
     lakehouse = "/lakehouse/default/"  # where Fabric mounts the default lakehouse
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, config: dict[str, str] | None = None):
+        super().__init__(config)
         self.runtime_version = self.runtimes.get(".".join(self.version.split(".")[:2]))
 
     def start(self):

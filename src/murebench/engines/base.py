@@ -3,7 +3,10 @@ from collections.abc import Sized
 
 
 class Engine(ABC):
-    """Runs SQL over registered tables. Creating one starts the engine and sets its version."""
+    """Runs SQL over registered tables. Creating one starts the engine and sets its version.
+
+    It takes the settings of the engine by name, and raises ValueError for one that can't apply.
+    """
 
     dialect: str  # SQLGlot dialect that the queries are translated to
     version: str

@@ -7,6 +7,8 @@ from ..storage import is_url
 from .base import Engine
 from .hadoop import CloudStorage
 
+MEMORY = "spark.driver.memory"
+
 
 class SparkSQL(Engine):
     """What every engine with the API of Spark shares. Subclasses open the session."""
@@ -26,19 +28,25 @@ class Spark(SparkSQL):
         "org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0",
     )
 
-    recorded: tuple[str, ...] = ()  # Spark settings to keep in the result
+    recorded: tuple[str, ...] = (MEMORY,)  # Spark settings to keep in the result
 
-    def __init__(self):
+    def __init__(self, config: dict[str, str] | None = None):
         from pyspark.sql import SparkSession
 
-        # On a platform that already has a session, use it and leave its settings alone.
+        self.config = config or {}
+        self.before: dict[str, str | None] = {}  # settings to put back in a session that stays
+        # On a platform that already has a session, use it.
         self.session = SparkSession.getActiveSession()
         self.owned = self.session is None
         self.storage: CloudStorage | None = None
         if self.owned:
             self.session = self.start()
+        else:
+            self._configure()
         self.version = self.session.version
         self.settings = {name: self.session.conf.get(name, None) for name in self.recorded}
+        if self.owned:
+            self.settings[MEMORY] = self._java_memory()
 
     def start(self):
         from pyspark.sql import SparkSession
@@ -46,19 +54,46 @@ class Spark(SparkSQL):
         catalog = "org.apache.spark.sql.delta.catalog.DeltaCatalog"
         session = (
             SparkSession.builder.appName("murebench")
-            .config("spark.driver.memory", os.environ.get("MUREBENCH_SPARK_MEMORY", "4g"))
+            .config(MEMORY, _default_memory())
             .config("spark.ui.enabled", "false")
             .config("spark.jars.packages", ",".join(self.packages))
             .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
             .config("spark.sql.catalog.spark_catalog", catalog)
             # The Parquet files also belong to a Delta table. Allow reading them directly.
             .config("spark.databricks.delta.formatCheck.enabled", "false")
+            .config(map=self.config)
             .getOrCreate()
         )
         # Failed queries are reported in the result. Without this Spark also logs each one.
         session.sparkContext.setLogLevel("OFF")
         logging.getLogger("SQLQueryContextLogger").setLevel(logging.CRITICAL)
         return session
+
+    def _java_memory(self) -> str:
+        """Return the memory that Java started with. It stays the same when a session stops."""
+        memory = self.session._jvm.java.lang.System.getProperty(MEMORY, "1g")
+        if self.config.get(MEMORY, memory) != memory:
+            self.close()
+            raise ValueError(
+                f"Java already runs with {MEMORY}={memory}. Restart Python to change it"
+            )
+        return memory
+
+    def _configure(self) -> None:
+        """Change the running session, which refuses the settings that are fixed at startup."""
+        from pyspark.errors import PySparkException
+
+        for name, value in self.config.items():
+            try:
+                before = self.session.conf.get(name, None)
+                self.session.conf.set(name, value)
+            except PySparkException as error:
+                self.close()
+                raise ValueError(
+                    f"The running Spark session refused {name}: {str(error).splitlines()[0]} "
+                    "If it is fixed at startup, set it where the session starts."
+                ) from error
+            self.before[name] = before
 
     def register(self, name: str, location: str, format: str) -> None:
         if not self.owned:
@@ -99,3 +134,16 @@ class Spark(SparkSQL):
             if self.storage:
                 self.storage.close()
             self.session.stop()
+        for name, value in self.before.items():
+            if value is None:
+                self.session.conf.unset(name)
+            else:
+                self.session.conf.set(name, value)
+
+
+def _default_memory() -> str:
+    """Take 60% of the machine, from 4 GB to 31 GB. Above that Java needs larger pointers."""
+    if not hasattr(os, "sysconf"):  # Windows
+        return "4g"
+    machine = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    return f"{min(max(machine * 6 // 10 // 2**30, 4), 31)}g"

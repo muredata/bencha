@@ -5,11 +5,14 @@ from .base import Engine
 class DuckDB(Engine):
     dialect = "duckdb"
 
-    def __init__(self):
+    def __init__(self, config: dict[str, str] | None = None):
         import duckdb
 
         self.version = duckdb.__version__
-        self.connection = duckdb.connect()
+        try:
+            self.connection = duckdb.connect(config=config or {})
+        except duckdb.Error as error:
+            raise ValueError(f"DuckDB refused the config: {error}") from error
         self.renew = None  # a location whose keys expire during a run
 
     def register(self, name: str, location: str, format: str) -> None:

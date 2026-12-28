@@ -19,6 +19,7 @@ class Comparison:
     first_total: float
     second_total: float
     versions: dict[str, tuple]  # the versions and data layout that differ, by field
+    config: dict[str, tuple]  # the settings that differ, by name, or None if not given
 
 
 def compare(first: RunResult, second: RunResult) -> Comparison:
@@ -36,6 +37,7 @@ def compare(first: RunResult, second: RunResult) -> Comparison:
         first_total=sum(q.first for q in finished),
         second_total=sum(q.second for q in finished),
         versions=_different_versions(first, second),
+        config=_different(first.config, second.config),
     )
 
 
@@ -51,7 +53,12 @@ def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple]:
         "files": True,
         "compression": True,
     }
-    pairs = {name: (getattr(a, name), getattr(b, name)) for name in shared if shared[name]}
+    names = [name for name in shared if shared[name]]
+    return _different(*({name: getattr(run, name) for name in names} for run in (a, b)))
+
+
+def _different(a: dict, b: dict) -> dict[str, tuple]:
+    pairs = {name: (a.get(name), b.get(name)) for name in a | b}
     return {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}
 
 
