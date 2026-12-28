@@ -25,6 +25,18 @@ def add_delta(tables: dict[str, str]) -> None:
             convert_to_deltalake(location, storage_options=storage_options)
 
 
+def format_version(location: str, format: str) -> str | None:
+    """Return the Iceberg format version or the Delta protocol of a table."""
+    if format == "iceberg":
+        return str(json.loads(filesystem(location).cat_file(location))["format-version"])
+    if format == "delta":
+        from deltalake import DeltaTable
+
+        protocol = DeltaTable(location, storage_options=options(location)).protocol()
+        return f"reader {protocol.min_reader_version}, writer {protocol.min_writer_version}"
+    return None
+
+
 def add_iceberg(root: str, tables: dict[str, str]) -> dict[str, str]:
     from pyiceberg.catalog.sql import SqlCatalog
 

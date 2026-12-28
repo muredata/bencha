@@ -1,4 +1,6 @@
+import json
 import shutil
+from dataclasses import asdict, replace
 from unittest.mock import MagicMock
 
 import pyarrow as pa
@@ -56,6 +58,26 @@ def test_compare_when_nothing_finished_in_both():
 def test_compare_refuses_different_scales():
     with pytest.raises(ValueError, match="differ in scale"):
         compare(result([1]), result([1], scale=10))
+
+
+def test_compare_tells_the_versions_that_differ():
+    old = result([1])
+    new = replace(old, engine_version="2", format="delta", format_version="1", reader="lib 1")
+    assert compare(old, old).versions == {}
+    assert compare(old, new).versions == {"engine_version": ("1", "2")}
+    other = replace(new, format_version="2", reader=None)
+    assert compare(new, other).versions == {"format_version": ("1", "2"), "reader": ("lib 1", None)}
+    other = replace(new, platform="polars", engine_version="3", reader="other 1")
+    assert compare(new, other).versions == {}
+
+
+def test_a_result_from_before_the_versions_still_loads(tmp_path):
+    old = asdict(result([1]))
+    for name in ("engine_settings", "runtime_version", "format_version", "reader"):
+        del old[name]
+    file = tmp_path / "old.json"
+    file.write_text(json.dumps(old))
+    assert load_result(file) == result([1])
 
 
 def test_tpch_query_11_fraction_follows_the_scale():
@@ -130,6 +152,10 @@ def test_run(platform, benchmark, format):
     assert [q.error for q in outcome.queries if q.error] == []
     assert load_result(outcome.id) == outcome
 
+    versions = {"parquet": None, "delta": "reader 1, writer 2", "iceberg": "2"}
+    assert outcome.format_version == versions[format]
+    assert (outcome.reader is None) == (format == "parquet")
+
 
 @pytest.mark.parametrize("format", FORMATS)
 @pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
@@ -147,6 +173,13 @@ def test_run_spark(format):
     pytest.importorskip("pyspark")
     outcome = run("spark", "tpch", SCALE, format, only=[1, 3, 6], iterations=1)
     assert outcome.failed == 0
+    readers = {"parquet": None, "delta": "delta-spark 4.5.0", "iceberg": "iceberg-spark 1.12.0"}
+    assert outcome.reader == readers[format]
+
+
+def test_spark_without_jvm_access_has_an_unknown_reader(platform_session):
+    del platform_session._jvm
+    assert ENGINES["spark"]().reader("delta") is None
 
 
 @pytest.fixture
@@ -161,6 +194,7 @@ def platform_session(monkeypatch):
 
 def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(platform_session):
     engine = ENGINES["fabric_spark"]()
+    assert engine.runtime_version == "2.0"
     assert engine.settings["spark.native.enabled"] == "true"
     assert engine.settings["spark.executor.cores"] is None
 
@@ -179,7 +213,7 @@ def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(platform_sess
 def test_databricks_spark_reads_volumes_and_records_its_settings(platform_session, monkeypatch):
     monkeypatch.setenv("DATABRICKS_RUNTIME_VERSION", "18.0")
     engine = ENGINES["databricks_spark"]()
-    assert engine.version.endswith("(runtime 18.0)")
+    assert (engine.version, engine.runtime_version) == ("4.1.1.5.5", "18.0")
     assert "PHOTON" in engine.settings.values()
     engine.register("orders", "/Volumes/main/bench/tpch/orders", "delta")
     load = platform_session.read.format.return_value.load

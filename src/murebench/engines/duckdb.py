@@ -37,6 +37,13 @@ class DuckDB(Engine):
             return
         self.connection.execute(f"CREATE OR REPLACE SECRET ({secret})")
 
+    def reader(self, format: str) -> str | None:
+        if format == "parquet":
+            return None  # part of DuckDB
+        extensions = "SELECT extension_version FROM duckdb_extensions() WHERE extension_name = ?"
+        [version] = self.connection.execute(extensions, [format]).fetchone()
+        return f"{format} extension {version}"
+
     def query(self, sql: str) -> int:
         return len(self.connection.execute(sql).fetchall())
 
