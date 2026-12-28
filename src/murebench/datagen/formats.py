@@ -31,13 +31,13 @@ def add_iceberg(root: Path, tables: dict[str, Path]) -> dict[str, str]:
     index = root / "_iceberg.json"
     if not index.exists():
         shutil.rmtree(root / "_iceberg", ignore_errors=True)
-        catalog = SqlCatalog("murebench", uri="sqlite:///:memory:", warehouse=root.as_uri())
+        # Spark in Fabric needs the scheme. Not as_uri, because readers don't undo its escapes.
+        catalog = SqlCatalog("murebench", uri="sqlite:///:memory:", warehouse=f"file://{root}")
         catalog.create_namespace("_iceberg")
         locations = {}
         for name, path in tables.items():
             files = sorted(path.glob("*.parquet"))
             table = catalog.create_table(f"_iceberg.{name}", schema=pq.read_schema(files[0]))
-            # Spark in Fabric needs the scheme. Not as_uri, because readers don't undo its escapes.
             table.add_files([f"file://{file}" for file in files])
             locations[name] = table.metadata_location
         index.write_text(json.dumps(locations, indent=2))

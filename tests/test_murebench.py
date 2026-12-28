@@ -237,6 +237,7 @@ def test_data_chooses_where_the_tables_go(tmp_path, monkeypatch, format):
     tables = {p.name for p in folder.iterdir() if p.is_dir() and p.name[0] != "_"}
     assert len(tables) == 8
     assert all((folder / t / "_delta_log").is_dir() == (format == "delta") for t in tables)
+    assert (folder / "_iceberg").is_dir() == (format == "iceberg")
 
     monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
     for platform in ("duckdb", "polars"):
