@@ -22,6 +22,7 @@ Each one runs on Parquet, Delta and Iceberg.
 | `sail` | | | |
 | `fabric_spark` | | | |
 | `databricks_spark` | | | |
+| `emr_spark` | | | |
 
 ## Data generation
 

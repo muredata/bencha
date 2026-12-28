@@ -1,0 +1,18 @@
+from .spark import Spark
+
+
+class EmrSpark(Spark):
+    """Spark in an Amazon EMR job, on the session that the job script opens."""
+
+    recorded = (
+        "spark.executor.cores",
+        "spark.executor.memory",
+        "spark.dynamicAllocation.maxExecutors",
+    )
+
+    def __init__(self):
+        super().__init__()
+        self.runtime_version = self.session.conf.get("spark.emr.releaseLabel", None)
+
+    def start(self):
+        raise ValueError("emr_spark has to run inside an EMR job, as in examples/emr_job.py")

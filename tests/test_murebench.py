@@ -222,13 +222,22 @@ def test_databricks_spark_reads_volumes_and_records_its_settings(platform_sessio
     load.assert_called_with("/Volumes/main/bench/tpch/orders")
 
 
+def test_emr_spark_reads_s3_and_records_its_release(platform_session):
+    platform_session.conf.get = {"spark.emr.releaseLabel": "emr-spark-8.2.0"}.get
+    engine = ENGINES["emr_spark"]()
+    assert engine.runtime_version == "emr-spark-8.2.0"
+    engine.register("orders", "s3://bucket/tpch/orders", "delta")
+    load = platform_session.read.format.return_value.load
+    load.assert_called_with("s3://bucket/tpch/orders")
+
+
 def test_databricks_serverless_has_no_cluster_settings(platform_session, monkeypatch):
     monkeypatch.setenv("DATABRICKS_RUNTIME_VERSION", "client.6.10")
     platform_session.conf.get = lambda *_: pytest.fail("serverless refuses to read them")
     assert ENGINES["databricks_spark"]().settings == {}
 
 
-@pytest.mark.parametrize("platform", ["fabric_spark", "databricks_spark"])
+@pytest.mark.parametrize("platform", ["fabric_spark", "databricks_spark", "emr_spark"])
 def test_a_platform_engine_never_starts_its_own_spark(monkeypatch, platform):
     sql = pytest.importorskip("pyspark.sql")
     monkeypatch.setattr(sql.SparkSession, "getActiveSession", lambda: None)
