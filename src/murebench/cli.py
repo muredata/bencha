@@ -4,7 +4,7 @@ import sys
 from .benchmarks import BENCHMARKS
 from .datagen import FORMATS, generate
 from .engines import ENGINES
-from .results import QueryResult, compare, load_result, saved_results
+from .results import QueryResult, compare, join, load_result, saved_results
 from .runner import run
 
 
@@ -12,7 +12,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return args.command(args)
-    except (ValueError, ImportError) as error:
+    except (ValueError, ImportError, OSError) as error:
         hint = ""
         if isinstance(error, ImportError) and getattr(args, "platform", None):
             hint = f'\nTry: pip install "murebench[{args.platform}]"'
@@ -33,17 +33,19 @@ def _parser() -> argparse.ArgumentParser:
     runs.add_argument("--platform", required=True, choices=ENGINES)
     runs.add_argument("--queries", type=_numbers, help="for example 1,3,6 (default all)")
     runs.add_argument("--iterations", type=int, default=3, help="runs per query (default 3)")
+    runs.add_argument("--output", help="folder or URL for the result, such as s3://bucket/results")
     runs.set_defaults(command=_run)
 
     make = commands.add_parser("generate", parents=[data], help="create the data only")
     make.set_defaults(command=_generate)
 
     comparing = commands.add_parser("compare", help="compare two results")
-    comparing.add_argument("first", help="result id, the start of one, or a file")
+    comparing.add_argument("first", help="result id, path or URL, or the start of one")
     comparing.add_argument("second")
     comparing.set_defaults(command=_compare)
 
     results = commands.add_parser("results", help="list saved results")
+    results.add_argument("output", nargs="?", help="folder or URL given to run --output")
     results.set_defaults(command=_results)
     return parser
 
@@ -68,9 +70,10 @@ def _run(args) -> int:
         args.queries,
         args.iterations,
         on_query=show,
+        output=args.output,
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
-    print(f"saved {result.id}")
+    print(f"saved {join(args.output, result.id + '.json') if args.output else result.id}")
     return 1 if result.failed else 0
 
 
@@ -100,9 +103,14 @@ def _line(label, a: float | None, b: float | None) -> str:
 
 
 def _results(args) -> int:
-    for path in saved_results():
-        result = load_result(str(path))
-        print(f"{result.total_seconds:>9.3f}s  {result.failed:>2} failed  {result.id}")
+    for path in saved_results(args.output):
+        try:
+            result = load_result(path)
+        except ValueError as error:
+            print(f"murebench: {error}", file=sys.stderr)
+            continue
+        name = path if args.output else result.id
+        print(f"{result.total_seconds:>9.3f}s  {result.failed:>2} failed  {name}")
     return 0
 
 

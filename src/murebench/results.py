@@ -1,6 +1,9 @@
 import json
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from pyarrow import fs
 
 from .paths import home
 
@@ -47,29 +50,72 @@ class Comparison:
     second_total: float
 
 
-def save(result: RunResult) -> None:
-    path = home() / "results" / f"{result.id}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(asdict(result), indent=2))
+def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:
+    """Create the folder that results go to, so that a bad one fails before a long run."""
+    filesystem, folder = _filesystem(output or _default())
+    filesystem.create_dir(folder)
+    return filesystem, folder
 
 
-def load_result(run_id: str) -> RunResult:
-    """Load a result by its file path, its id or the start of its id."""
-    path = Path(run_id)
-    if not path.is_file():
-        matches = [p for p in saved_results() if p.stem.startswith(run_id)]
+def save(result: RunResult, filesystem: fs.FileSystem, folder: str) -> None:
+    with filesystem.open_output_stream(f"{folder}/{result.id}.json") as file:
+        file.write(json.dumps(asdict(result), indent=2).encode())
+
+
+def load_result(name: str | Path) -> RunResult:
+    """Load a result by its id, its path or URL, or the start of any of them."""
+    name = str(name)
+    filesystem, path = _filesystem(name)
+    if not filesystem.get_file_info(path).is_file:
+        folder, slash, start = name.rpartition("/")
+        saved = saved_results(folder + slash or None)
+        matches = [m for m in saved if m.rpartition("/")[2].startswith(start)]
         if len(matches) != 1:
-            names = "".join(f"\n  {p.stem}" for p in matches)
-            raise ValueError(f"{len(matches)} results match {run_id!r}{names}")
-        path = matches[0]
-    data = json.loads(path.read_text())
-    data["queries"] = [QueryResult(**query) for query in data["queries"]]
-    return RunResult(**data)
+            names = "".join(f"\n  {m}" for m in matches)
+            raise ValueError(f"{len(matches)} results match {name!r}{names}")
+        filesystem, path = _filesystem(matches[0])
+    with filesystem.open_input_stream(path) as file:
+        content = file.read()
+    try:
+        data = json.loads(content)
+        data["queries"] = [QueryResult(**query) for query in data["queries"]]
+        return RunResult(**data)
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"{name} is not a murebench result") from error
 
 
-def saved_results() -> list[Path]:
-    """Return the saved result files, oldest first."""
-    return sorted((home() / "results").glob("*.json"), key=lambda p: p.stat().st_mtime)
+def saved_results(output: str | Path | None = None) -> list[str]:
+    """Return the paths or URLs of the saved results, oldest first."""
+    location = str(output or _default())
+    filesystem, folder = _filesystem(location)
+    # Nothing is saved in the default folder before the first run, but a given one must exist.
+    files = filesystem.get_file_info(fs.FileSelector(folder, allow_not_found=output is None))
+    files = [f for f in files if f.is_file and f.extension == "json"]
+    return [join(location, f.base_name) for f in sorted(files, key=lambda f: (f.mtime, f.path))]
+
+
+def join(location: str | Path, name: str) -> str:
+    """Add a file name to a folder. A URL can end in options, such as ?region=eu-west-1."""
+    folder, mark, options = str(location), "", ""
+    if _is_url(location):
+        folder, mark, options = folder.partition("?")
+    return f"{folder.rstrip('/')}/{name}{mark}{options}"
+
+
+def _default() -> Path:
+    return home() / "results"
+
+
+def _is_url(location: str | Path) -> bool:
+    # Two letters or more, because C:/ is a Windows drive.
+    return re.match(r"[A-Za-z][A-Za-z0-9+.-]+:/", str(location)) is not None
+
+
+def _filesystem(location: str | Path) -> tuple[fs.FileSystem, str]:
+    if _is_url(location):
+        filesystem, path = fs.FileSystem.from_uri(str(location))
+        return filesystem, path.rstrip("/")
+    return fs.LocalFileSystem(), Path(location).expanduser().resolve().as_posix()
 
 
 def compare(first: RunResult, second: RunResult) -> Comparison:

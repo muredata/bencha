@@ -17,6 +17,7 @@ from murebench.benchmarks import Benchmark
 from murebench.cli import main
 from murebench.datagen import GENERATORS, DataGenerator
 from murebench.engines import Engine
+from murebench.results import join, saved_results
 
 SCALE = 0.01
 
@@ -126,3 +127,44 @@ def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):
 def test_cli_reports_bad_input_without_a_traceback(capsys):
     assert main(["compare", "missing", "missing"]) == 2
     assert "0 results match 'missing'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("url", [False, True])
+def test_output_chooses_where_the_result_goes(tmp_path, monkeypatch, capsys, url):
+    pytest.importorskip("duckdb")
+    monkeypatch.setattr(queries, "load", lambda *_: {1: "SELECT 1"})
+    folder = tmp_path / "new" / "results"
+    output = folder.as_uri() if url else str(folder)
+    command = f"run --platform duckdb --benchmark tpch --scale {SCALE} --output {output}"
+    assert main(command.split()) == 0
+    [file] = folder.iterdir()
+    saved = f"{output}/{file.name}"
+    assert f"saved {saved}" in capsys.readouterr().out
+    assert saved not in saved_results()
+
+    assert load_result(saved) == load_result(f"{output}/duckdb") == load_result(file)
+    assert main(["compare", saved, f"{output}/duckdb"]) == 0
+    capsys.readouterr()
+
+    (folder / "other.json").write_text("{}")
+    assert main(["results", output]) == 0
+    printed = capsys.readouterr()
+    assert printed.out.endswith(f"{saved}\n")
+    assert "other.json is not a murebench result" in printed.err
+
+
+def test_a_bad_output_fails_before_the_run(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("murebench.runner.generate", lambda *_: pytest.fail("the run started"))
+    file = tmp_path / "file"
+    file.touch()
+    for output in (file, "nope://bucket/results"):
+        command = f"run --platform duckdb --benchmark tpch --output {output}"
+        assert main(command.split()) == 2
+        assert "murebench: " in capsys.readouterr().err
+
+
+def test_url_options_stay_at_the_end():
+    assert (
+        join("s3://bucket/a/?region=eu-west-1", "b.json") == "s3://bucket/a/b.json?region=eu-west-1"
+    )
+    assert join("/what?/a", "b.json") == "/what?/a/b.json"
