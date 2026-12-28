@@ -71,6 +71,7 @@ def run(
         total_seconds=sum(q.seconds for q in measured if q.error is None),
         failed=sum(q.error is not None for q in measured),
         queries=measured,
+        engine_settings=engine.settings,
     )
     save(result, *folder)
     return result

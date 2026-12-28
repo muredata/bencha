@@ -1,6 +1,6 @@
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from pyarrow import fs
@@ -32,6 +32,7 @@ class RunResult:
     total_seconds: float  # without the failed queries
     failed: int
     queries: list[QueryResult]
+    engine_settings: dict = field(default_factory=dict)  # missing in older results
 
 
 @dataclass

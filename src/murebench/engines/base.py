@@ -6,6 +6,7 @@ class Engine(ABC):
 
     dialect: str  # SQLGlot dialect that the queries are translated to
     version: str
+    settings: dict[str, str | None] = {}  # what affects speed on this platform, for the result
 
     @abstractmethod
     def register(self, name: str, location: str, format: str) -> None:

@@ -1,9 +1,11 @@
 import shutil
+from unittest.mock import MagicMock
 
 import pytest
 
 from murebench import (
     BENCHMARKS,
+    ENGINES,
     FORMATS,
     QueryResult,
     RunResult,
@@ -115,6 +117,39 @@ def test_run_spark(format):
     pytest.importorskip("pyspark")
     outcome = run("spark", "tpch", SCALE, format, only=[1, 3, 6], iterations=1)
     assert outcome.failed == 0
+
+
+@pytest.fixture
+def fabric_session(monkeypatch):
+    sql = pytest.importorskip("pyspark.sql")
+    session = MagicMock(version="4.1.1.5.5")
+    session.conf.get = {"spark.native.enabled": "true"}.get
+    monkeypatch.setattr(sql.SparkSession, "getActiveSession", lambda: session)
+    return session
+
+
+def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(fabric_session):
+    engine = ENGINES["fabric_spark"]()
+    assert engine.settings["spark.native.enabled"] == "true"
+    assert engine.settings["spark.executor.cores"] is None
+
+    load = fabric_session.read.format.return_value.load
+    engine.register("orders", "/lakehouse/default/Tables/tpch_sf1/orders", "delta")
+    load.assert_called_with("Tables/tpch_sf1/orders")
+    engine.register("orders", "file:///lakehouse/default/Files/a.metadata.json", "iceberg")
+    load.assert_called_with("file:///lakehouse/default/Files/a.metadata.json")
+    with pytest.raises(ValueError, match="not in /lakehouse/default/"):
+        engine.register("orders", "/home/me/orders", "parquet")
+
+    engine.close()
+    fabric_session.stop.assert_not_called()
+
+
+def test_fabric_spark_needs_the_session_of_fabric(monkeypatch):
+    sql = pytest.importorskip("pyspark.sql")
+    monkeypatch.setattr(sql.SparkSession, "getActiveSession", lambda: None)
+    with pytest.raises(ValueError, match="inside a Fabric notebook"):
+        ENGINES["fabric_spark"]()
 
 
 def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):

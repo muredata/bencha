@@ -11,6 +11,8 @@ class Spark(Engine):
         "org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0",
     )
 
+    recorded: tuple[str, ...] = ()  # Spark settings to keep in the result
+
     def __init__(self):
         from pyspark.sql import SparkSession
 
@@ -18,22 +20,29 @@ class Spark(Engine):
         self.session = SparkSession.getActiveSession()
         self.owned = self.session is None
         if self.owned:
-            catalog = "org.apache.spark.sql.delta.catalog.DeltaCatalog"
-            self.session = (
-                SparkSession.builder.appName("murebench")
-                .config("spark.driver.memory", os.environ.get("MUREBENCH_SPARK_MEMORY", "4g"))
-                .config("spark.ui.enabled", "false")
-                .config("spark.jars.packages", ",".join(self.packages))
-                .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
-                .config("spark.sql.catalog.spark_catalog", catalog)
-                # The Parquet files also belong to a Delta table. Allow reading them directly.
-                .config("spark.databricks.delta.formatCheck.enabled", "false")
-                .getOrCreate()
-            )
-            # Failed queries are reported in the result. Without this Spark also logs each one.
-            self.session.sparkContext.setLogLevel("OFF")
-            logging.getLogger("SQLQueryContextLogger").setLevel(logging.CRITICAL)
+            self.session = self.start()
         self.version = self.session.version
+        self.settings = {name: self.session.conf.get(name, None) for name in self.recorded}
+
+    def start(self):
+        from pyspark.sql import SparkSession
+
+        catalog = "org.apache.spark.sql.delta.catalog.DeltaCatalog"
+        session = (
+            SparkSession.builder.appName("murebench")
+            .config("spark.driver.memory", os.environ.get("MUREBENCH_SPARK_MEMORY", "4g"))
+            .config("spark.ui.enabled", "false")
+            .config("spark.jars.packages", ",".join(self.packages))
+            .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+            .config("spark.sql.catalog.spark_catalog", catalog)
+            # The Parquet files also belong to a Delta table. Allow reading them directly.
+            .config("spark.databricks.delta.formatCheck.enabled", "false")
+            .getOrCreate()
+        )
+        # Failed queries are reported in the result. Without this Spark also logs each one.
+        session.sparkContext.setLogLevel("OFF")
+        logging.getLogger("SQLQueryContextLogger").setLevel(logging.CRITICAL)
+        return session
 
     def register(self, name: str, location: str, format: str) -> None:
         self.session.read.format(format).load(location).createOrReplaceTempView(name)
