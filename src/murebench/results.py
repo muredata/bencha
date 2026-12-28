@@ -33,7 +33,11 @@ class RunResult:
     total_seconds: float  # without the failed queries
     failed: int
     queries: list[QueryResult]
-    engine_settings: dict = field(default_factory=dict)  # missing in older results
+    # Older results don't have the fields below.
+    engine_settings: dict = field(default_factory=dict)
+    runtime_version: str | None = None  # of the managed platform, such as Databricks 18.0
+    format_version: str | None = None  # of the tables: Iceberg format or Delta protocol
+    reader: str | None = None  # library that reads the format, with its version
 
 
 def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:

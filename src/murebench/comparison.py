@@ -17,6 +17,7 @@ class Comparison:
     compared: int  # queries that both runs finished, the only ones in the totals
     first_total: float
     second_total: float
+    versions: dict[str, tuple[str | None, str | None]]  # the ones that differ, by field
 
 
 def compare(first: RunResult, second: RunResult) -> Comparison:
@@ -33,7 +34,21 @@ def compare(first: RunResult, second: RunResult) -> Comparison:
         compared=len(finished),
         first_total=sum(q.first for q in finished),
         second_total=sum(q.second for q in finished),
+        versions=_different_versions(first, second),
     )
+
+
+def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple[str | None, str | None]]:
+    """Compare only the versions of what both runs share, because the others always differ."""
+    fields = []
+    if a.platform == b.platform:
+        fields += ["engine_version", "runtime_version"]
+    if a.format == b.format:
+        fields += ["format_version"]
+    if a.platform == b.platform and a.format == b.format:
+        fields += ["reader"]
+    pairs = {name: (getattr(a, name), getattr(b, name)) for name in fields}
+    return {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}
 
 
 def _compare_query(a: QueryResult, b: QueryResult) -> QueryComparison:

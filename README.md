@@ -65,6 +65,8 @@ Supported environment variables:
 
 Each run prints the time of every query and saves a JSON file in `~/.murebench/results`. `--output` saves it in another folder, or in an `s3://` or `abfss://` path.
 
+The JSON also has the versions of the engine, its platform (such as the Fabric runtime), the table format and the library that reads it. `compare` says which ones differ.
+
 ```bash
 murebench run --platform duckdb --benchmark tpch --scale 1 --output ./results
 

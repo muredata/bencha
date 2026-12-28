@@ -90,6 +90,10 @@ def _compare(args) -> int:
     first, second = load_result(args.first), load_result(args.second)
     comparison = compare(first, second)
     print(f"A: {first.id}\nB: {second.id}\n")
+    for name, (a, b) in comparison.versions.items():
+        print(f"different {name.replace('_', ' ')}: A {a or 'unknown'}, B {b or 'unknown'}")
+    if comparison.versions:
+        print()
     print(f"{'query':>5} {'A':>9} {'B':>9} {'B/A':>7}")
     for row in comparison.queries:
         note = "  different row counts" if row.same_rows is False else ""

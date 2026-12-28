@@ -1,3 +1,6 @@
+from importlib.metadata import version
+from importlib.util import find_spec
+
 from ..storage import iceberg_options, options
 from .base import Engine
 
@@ -24,6 +27,15 @@ class Polars(Engine):
             settings = iceberg_options(location)
             frame = self.polars.scan_iceberg(location, storage_options=settings)
         self.context.register(name, frame)
+
+    def reader(self, format: str) -> str | None:
+        if format == "parquet":
+            return None  # part of Polars
+        library = "deltalake"
+        if format == "iceberg":
+            # Polars plans with PyIceberg when its own plugin is missing.
+            library = "polars-iceberg" if find_spec("polars_iceberg") else "pyiceberg"
+        return f"{library} {version(library)}"
 
     def query(self, sql: str) -> int:
         return self.context.execute(sql).collect().height

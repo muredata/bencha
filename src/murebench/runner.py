@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from . import queries
 from .datagen import generate, resolve_scale
+from .datagen.formats import format_version
 from .engines import ENGINES
 from .results import QueryResult, RunResult, open_folder, save
 
@@ -45,10 +46,13 @@ def run(
 
     tables = generate(benchmark, scale, format, data)
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
+    # All the tables are made together, so any of them will do.
+    table_version = format_version(next(iter(tables.values())), format)
     engine = ENGINES[platform]()
     try:
         for name, location in tables.items():
             engine.register(name, location, format)
+        reader = engine.reader(format)
         measured = []
         for number, parts in statements.items():
             measured.append(_measure(engine, number, parts, iterations))
@@ -73,6 +77,9 @@ def run(
         failed=sum(q.error is not None for q in measured),
         queries=measured,
         engine_settings=engine.settings,
+        runtime_version=engine.runtime_version,
+        format_version=table_version,
+        reader=reader,
     )
     save(result, *folder)
     return result

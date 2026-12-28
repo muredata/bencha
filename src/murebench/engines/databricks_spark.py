@@ -21,7 +21,7 @@ class DatabricksSpark(Spark):
         if runtime.startswith("client."):
             self.recorded = ()
         super().__init__()
-        self.version = f"{self.version} (runtime {runtime})"
+        self.runtime_version = runtime or None
 
     def start(self):
         raise ValueError("databricks_spark has to run inside a Databricks notebook")

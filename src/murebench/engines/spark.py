@@ -76,6 +76,17 @@ class Spark(SparkSQL):
                 if variable in os.environ:
                     self.session.conf.set(setting, os.environ[variable])
 
+    def reader(self, format: str) -> str | None:
+        try:
+            jvm = self.session._jvm
+            if format == "delta":
+                return f"delta-spark {jvm.io.delta.package.VERSION()}"
+            if format == "iceberg":
+                return f"iceberg-spark {jvm.org.apache.iceberg.IcebergBuild.version()}"
+        except Exception:
+            pass  # A platform can have its own build, or no JVM access. The run matters more.
+        return None
+
     def close(self) -> None:
         if self.owned:
             self.session.stop()
