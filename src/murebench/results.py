@@ -42,7 +42,13 @@ class RunResult:
 
 def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:
     """Create the folder that results go to, so that a bad one fails before a long run."""
-    filesystem, folder = _filesystem(output or _default())
+    location = str(output or _default())
+    filesystem, folder = _filesystem(location)
+    if location.startswith("s3://"):
+        # Otherwise create_dir would create a bucket that is missing, such as a misspelled one.
+        bucket = folder.partition("/")[0]
+        if filesystem.get_file_info(bucket).type == fs.FileType.NotFound:
+            raise ValueError(f"There is no bucket {bucket}")
     filesystem.create_dir(folder)
     return filesystem, folder
 
@@ -102,8 +108,8 @@ def _is_url(location: str | Path) -> bool:
 
 
 def _filesystem(location: str | Path) -> tuple[fs.FileSystem, str]:
-    if str(location).startswith("abfss://"):
-        # The Azure support of PyArrow can't reach OneLake.
+    if storage.is_url(str(location)) and "?" not in str(location):
+        # PyArrow can't reach OneLake or use aws login. It does take options, such as ?region=.
         files = storage.filesystem(str(location))
         return fs.PyFileSystem(fs.FSSpecHandler(files)), files._strip_protocol(str(location))
     if _is_url(location):

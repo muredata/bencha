@@ -55,7 +55,7 @@ murebench generate --benchmark tpch --scale 1 --format delta --data s3://bucket/
 
 ## Credentials
 
-For `s3://` and `abfss://`, murebench uses `aws configure`, `az login` or environment variables.
+For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az login` or environment variables.
 
 Supported environment variables:
 

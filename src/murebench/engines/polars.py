@@ -1,7 +1,7 @@
 from importlib.metadata import version
 from importlib.util import find_spec
 
-from ..storage import iceberg_options, options
+from ..storage import aws_login, iceberg_options, options
 from .base import Engine
 
 
@@ -25,6 +25,11 @@ class Polars(Engine):
             frame = self.polars.scan_delta(location, storage_options=options(location))
         else:
             settings = iceberg_options(location)
+            # Unlike the other scans, this one can't renew the keys, so it has 15 minutes.
+            if keys := aws_login(location):
+                settings["s3.access-key-id"] = keys["AWS_ACCESS_KEY_ID"]
+                settings["s3.secret-access-key"] = keys["AWS_SECRET_ACCESS_KEY"]
+                settings["s3.session-token"] = keys["AWS_SESSION_TOKEN"]
             frame = self.polars.scan_iceberg(location, storage_options=settings)
         self.context.register(name, frame)
 
