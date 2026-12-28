@@ -1,9 +1,6 @@
-from . import tpc
 from .base import Benchmark
 
 
 class TPCDS(Benchmark):
+    folder = "tpcds"
     query_count = 99
-
-    def queries(self, numbers: list[int], scale: float) -> dict[int, str]:
-        return {n: tpc.query("tpcds", n) for n in numbers}

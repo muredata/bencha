@@ -19,3 +19,5 @@ These are the changes to the text, apart from white space and comments:
   16, 94 and 95 have two digits for the month.
 - TPC-DS 90 has quotes around the alias "at", and NULLIF so that very small scales do not divide by
   zero.
+
+The queries in the clickbench folder come from https://github.com/ClickHouse/ClickBench (CC BY-NC-SA 4.0).

@@ -1,4 +1,4 @@
-from ..credentials import aws_login, aws_region, azure_account, azure_key, azure_token
+from ..storage import aws_login, aws_region, azure_account, azure_key, azure_token
 from .base import Engine
 
 

@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import urlsplit
 
-from ..credentials import aws_credentials, aws_region, azure_key, azure_token
+from ..storage import aws_credentials, aws_region, azure_key, azure_token
 
 CONNECTORS = {
     "s3": ("hadoop-aws", "org.apache.hadoop.fs.s3a.S3AFileSystem"),
