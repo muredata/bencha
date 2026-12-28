@@ -1,6 +1,6 @@
 # murebench
 
-Tiny query engine benchmarks.
+A tiny benchmarking toolbox for query engines.
 
 ## Benchmarks
 
@@ -19,6 +19,8 @@ Tiny query engine benchmarks.
 | `fabric_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `databricks_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `emr_spark` | ✓ [sf10] | ✓ [sf10] | |
+
+Note: tested with Snappy Parquet. Delta, Iceberg and Zstandard are pending.
 
 ## Usage
 
