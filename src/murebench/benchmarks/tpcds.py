@@ -1,7 +1,8 @@
 from . import tpc
+from .base import Benchmark
 
 
-class TPCDS:
+class TPCDS(Benchmark):
     query_count = 99
 
     def queries(self, numbers: list[int], scale: float) -> dict[int, str]:

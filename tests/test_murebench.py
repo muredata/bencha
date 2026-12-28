@@ -3,7 +3,10 @@ import shutil
 import pytest
 
 from murebench import BENCHMARKS, FORMATS, compare, generate, load_result, queries, run
+from murebench.benchmarks import Benchmark
 from murebench.cli import main
+from murebench.datagen import GENERATORS, DataGenerator
+from murebench.engines import Engine
 
 SCALE = 0.01
 
@@ -46,6 +49,16 @@ def test_tpch_query_11_fraction_follows_the_scale():
 def test_regular_expression_groups_follow_the_engine():
     assert "'$1'" in queries.load("clickbench", 1, "spark", [29])[29]
     assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29]
+
+
+@pytest.mark.parametrize("base", [Engine, Benchmark, DataGenerator])
+def test_a_class_with_missing_methods_cannot_be_created(base):
+    with pytest.raises(TypeError, match="abstract"):
+        type("Incomplete", (base,), {})()
+
+
+def test_every_benchmark_has_data():
+    assert GENERATORS.keys() == BENCHMARKS.keys()
 
 
 def test_unknown_query_number():

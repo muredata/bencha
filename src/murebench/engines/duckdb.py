@@ -1,4 +1,7 @@
-class DuckDB:
+from .base import Engine
+
+
+class DuckDB(Engine):
     dialect = "duckdb"
 
     def __init__(self):
@@ -17,7 +20,6 @@ class DuckDB:
         self.connection.execute(f"CREATE VIEW {name} AS SELECT * FROM {scan}")
 
     def query(self, sql: str) -> int:
-        """Run the query, fetch the full answer and return its number of rows."""
         return len(self.connection.execute(sql).fetchall())
 
     def close(self) -> None:

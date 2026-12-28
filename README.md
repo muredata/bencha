@@ -72,8 +72,8 @@ src/murebench/
   cli.py        the murebench command
 ```
 
-To add an engine, add a file to `engines/` and list it in the folder's `__init__.py`. A new benchmark
-needs the same in `benchmarks/` and `datagen/`.
+Each folder has a `base.py` with the class to subclass, and lists its implementations in
+`__init__.py`. A new engine goes in `engines/`. A new benchmark goes in `benchmarks/` and `datagen/`.
 
 ## Licences and results
 

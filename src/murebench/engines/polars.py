@@ -1,4 +1,7 @@
-class Polars:
+from .base import Engine
+
+
+class Polars(Engine):
     # Polars has no dialect in SQLGlot. Its SQL follows PostgreSQL.
     dialect = "postgres"
 
@@ -20,6 +23,3 @@ class Polars:
 
     def query(self, sql: str) -> int:
         return self.context.execute(sql).collect().height
-
-    def close(self) -> None:
-        pass

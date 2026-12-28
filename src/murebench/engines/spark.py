@@ -1,8 +1,10 @@
 import logging
 import os
 
+from .base import Engine
 
-class Spark:
+
+class Spark(Engine):
     dialect = "spark"
     packages = (
         "io.delta:delta-spark_4.1_2.13:4.5.0",

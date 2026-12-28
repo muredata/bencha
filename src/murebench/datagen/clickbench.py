@@ -5,25 +5,28 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from ..paths import download, home
+from .base import DataGenerator
 
 SOURCE = "https://datasets.clickhouse.com/hits_compatible/athena_partitioned/hits_{}.parquet"
 FILES = 100
 
 
-def create(root: Path, scale: float) -> None:
-    """Download the data: about 100 million rows in 100 files.
+class ClickBenchGenerator(DataGenerator):
+    """Downloads the data: about 100 million rows in 100 files.
 
     There is only one size. A scale below 1 uses that share of the files.
     """
-    if scale > 1:
-        raise ValueError("Scale must be at most 1 for clickbench")
-    (root / "hits").mkdir()
-    files = max(1, round(FILES * scale))
-    for i in range(files):
-        print(f"Downloading ClickBench file {i + 1} of {files}", file=sys.stderr)
-        raw = download(SOURCE.format(i), home() / "downloads" / f"hits_{i}.parquet")
-        _add_types(raw, root / "hits" / raw.name)
-        raw.unlink()
+
+    max_scale = 1
+
+    def create(self, root: Path, scale: float) -> None:
+        (root / "hits").mkdir()
+        files = max(1, round(FILES * scale))
+        for i in range(files):
+            print(f"Downloading ClickBench file {i + 1} of {files}", file=sys.stderr)
+            raw = download(SOURCE.format(i), home() / "downloads" / f"hits_{i}.parquet")
+            _add_types(raw, root / "hits" / raw.name)
+            raw.unlink()
 
 
 def _add_types(source: Path, target: Path) -> None:

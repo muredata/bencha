@@ -1,18 +1,17 @@
-"""Benchmark data. To add a benchmark, write a create function and list it here.
-
-A create function writes one directory of Parquet files per table.
-"""
+"""Benchmark data. To add a benchmark, subclass DataGenerator and list it here."""
 
 import shutil
 
 from ..paths import home
-from . import clickbench, tpc
+from .base import DataGenerator
+from .clickbench import ClickBenchGenerator
 from .formats import FORMATS, add_delta, add_iceberg
+from .tpc import TPCDSGenerator, TPCHGenerator
 
-GENERATORS = {
-    "tpch": tpc.create_tpch,
-    "tpcds": tpc.create_tpcds,
-    "clickbench": clickbench.create,
+GENERATORS: dict[str, type[DataGenerator]] = {
+    "tpch": TPCHGenerator,
+    "tpcds": TPCDSGenerator,
+    "clickbench": ClickBenchGenerator,
 }
 
 
@@ -22,8 +21,8 @@ def generate(benchmark: str, scale: float = 1, format: str = "parquet") -> dict[
         raise ValueError(f"Unknown benchmark {benchmark!r}, choose from {', '.join(GENERATORS)}")
     if format not in FORMATS:
         raise ValueError(f"Unknown format {format!r}, choose from {', '.join(FORMATS)}")
-    if scale <= 0:
-        raise ValueError("Scale must be above 0")
+    generator = GENERATORS[benchmark]()
+    generator.check_scale(scale)
 
     root = home() / "data" / benchmark / f"sf{scale:g}"
     if not root.exists():
@@ -31,7 +30,7 @@ def generate(benchmark: str, scale: float = 1, format: str = "parquet") -> dict[
         building = root.with_name(root.name + ".building")
         shutil.rmtree(building, ignore_errors=True)
         building.mkdir(parents=True)
-        GENERATORS[benchmark](building, scale)
+        generator.create(building, scale)
         building.replace(root)
 
     tables = {p.name: p for p in sorted(root.iterdir()) if p.is_dir() and p.name[0] != "_"}
