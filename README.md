@@ -14,7 +14,7 @@ Tiny query engine benchmarks.
 |---|---|---|---|
 | `duckdb` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `polars` | ✓ [sf10] | ✓ [sf10] | ✓ |
-| `spark` | ✓ [sf10] | | ✓ |
+| `spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `sail` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `fabric_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `databricks_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
