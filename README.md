@@ -6,13 +6,15 @@ A tiny benchmarking toolbox for query engines.
 
 | Engine | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|---|
-| [`duckdb`](https://github.com/duckdb/duckdb) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`polars`](https://github.com/pola-rs/polars) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`spark`](https://github.com/apache/spark) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`sail`](https://github.com/lakehq/sail) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`fabric_spark`](https://learn.microsoft.com/en-us/fabric/data-engineering/runtime) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`databricks_spark`](https://docs.databricks.com/aws/en/release-notes/runtime/) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`emr_spark`](https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| **OSS engines** | | | |
+| [`duckdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`polars`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`sail`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| **Vendor engines** | | | |
+| [`fabric_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`databricks_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`emr_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
 Note: tested with snappy Parquet, TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd and larger scales.
 
