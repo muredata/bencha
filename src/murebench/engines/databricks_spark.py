@@ -23,5 +23,9 @@ class DatabricksSpark(Spark):
         super().__init__()
         self.runtime_version = runtime or None
 
+    def reader(self, format: str) -> str | None:
+        # Databricks has its own Delta, tied to the runtime, but reports it as delta-spark 1.1.0.
+        return None
+
     def start(self):
         raise ValueError("databricks_spark has to run inside a Databricks notebook")
