@@ -171,6 +171,7 @@ def test_compare_tells_the_config_that_differs(tmp_path, capsys):
     [
         ("duckdb", "thrads=2", "DuckDB refused.*thrads"),
         ("duckdb", "threads=many", "DuckDB refused.*many"),
+        ("chdb", "thrads=2", "chDB refused.*thrads"),
         ("polars", "threads=2", "polars takes no config"),
         ("datafusion", "threads=2", "DataFusion refused threads"),
         ("sail", "spark.executor.memory=9g", "Sail refused.*executor"),
@@ -220,6 +221,20 @@ def test_tpch_query_11_fraction_follows_the_scale():
 def test_regular_expression_groups_follow_the_engine():
     assert "'$1'" in queries.load("clickbench", 1, "spark", [29])[29][0]
     assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29][0]
+
+
+def test_queries_keep_their_meaning_in_clickhouse():
+    def load(benchmark, number):
+        return queries.load(benchmark, 1, "clickhouse", [number])[number][0]
+
+    assert "BETWEEN 0.05 AND 0.07" in load("tpch", 6)
+    assert "AVG(CAST(UserID AS Nullable(Float64)))" in load("clickbench", 4)
+    assert "Float64" not in load("tpch", 1)
+    assert "isNaN(" in load("tpcds", 17)
+    assert "(?-s)^https" in load("clickbench", 29)
+    assert "v1.d_year AS d_year" in load("tpcds", 47)
+    assert "SUM(x.jan_sales) AS jan_sales" in load("tpcds", 66)
+    assert "COALESCE(cr_return_amount, 0)" in load("tpcds", 75)
 
 
 @pytest.mark.parametrize("base", [Engine, DataGenerator])
@@ -335,6 +350,72 @@ def test_datafusion_keeps_columns_with_the_same_name_and_refuses_other_formats()
     assert engine.rows(answer) == [(1, 2)]
     with pytest.raises(ValueError, match="only reads parquet"):
         engine.register("t", "/t", "delta")
+
+
+def test_datafusion_renews_the_keys_of_s3(monkeypatch):
+    pytest.importorskip("datafusion")
+    from botocore.credentials import ReadOnlyCredentials
+
+    from murebench.engines import datafusion
+
+    credentials = MagicMock()
+    credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "old")
+    monkeypatch.setattr(datafusion, "aws_credentials", lambda: credentials)
+    engine = ENGINES["datafusion"]()
+    engine.context = MagicMock()
+    engine.register("orders", "s3://bucket/orders", "parquet")
+    engine.query("SELECT 1")
+    assert engine.context.register_object_store.call_count == 1
+    credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "new")
+    engine.query("SELECT 1")
+    engine.query("SELECT 1")
+    assert engine.context.register_object_store.call_count == 2
+
+
+@pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
+def test_run_chdb(benchmark):
+    pytest.importorskip("chdb")
+    pytest.importorskip("duckdb")
+    first, second = (run(p, benchmark, SCALE, iterations=1) for p in ("duckdb", "chdb"))
+    assert [q.error for q in second.queries if q.error] == []
+    # In TPC-DS query 47, an average that ends in 5 is rounded the other way.
+    expected = [47] if benchmark == "tpcds" else []
+    assert [q.query for q in compare(first, second).queries if not q.same_values] == expected
+
+
+def test_chdb_renews_the_keys_of_s3(monkeypatch):
+    pytest.importorskip("chdb")
+    from botocore.credentials import ReadOnlyCredentials
+
+    from murebench.engines import chdb
+
+    credentials = MagicMock()
+    credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "old")
+    monkeypatch.setattr(chdb, "aws_credentials", lambda: credentials)
+    engine = ENGINES["chdb"]()
+    real, engine.session = engine.session, MagicMock()
+    engine.register("orders", "s3://bucket/orders", "parquet")
+    engine.query("SELECT 1")
+    credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "new")
+    engine.query("SELECT 1")
+    engine.query("SELECT 1")
+    views = [c.args[0] for c in engine.session.query.call_args_list if "VIEW" in c.args[0]]
+    assert ["'new'" in view for view in views] == [False, True]
+    real.close()
+
+
+def test_chdb_returns_times_without_a_zone():
+    pytest.importorskip("chdb")
+    engine = ENGINES["chdb"]()
+    answer = engine.query("SELECT toDateTime64('2013-07-14 20:38:47', 0) AS a, 1 AS b")
+    assert str(engine.rows(answer)[0][0]) == "2013-07-14 20:38:47"
+    engine.close()
+
+
+def test_chdb_only_reads_parquet():
+    pytest.importorskip("chdb")
+    with pytest.raises(ValueError, match="only reads Parquet"):
+        run("chdb", "tpch", SCALE, "delta", iterations=1)
 
 
 @pytest.mark.parametrize("format", FORMATS)
@@ -697,7 +778,9 @@ def test_data_can_go_to_s3(bucket, monkeypatch, format):
     assert all(location.startswith(f"{data}/") for location in tables.values())
 
     monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
-    for platform in ("duckdb", "polars", "sail"):
+    for platform in ("duckdb", "polars", "sail", "chdb"):
+        if platform == "chdb" and format != "parquet":
+            continue
         pytest.importorskip("pysail" if platform == "sail" else platform)
         outcome = run(platform, "tpch", SCALE, format, iterations=1, data=data)
         assert [q.error for q in outcome.queries if q.error] == []
