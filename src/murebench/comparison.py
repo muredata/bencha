@@ -48,6 +48,7 @@ def _different_versions(a: RunResult, b: RunResult) -> dict[str, tuple]:
         "reader": same_platform and same_format,
         "row_group_mb": True,
         "files": True,
+        "compression": True,
     }
     pairs = {name: (getattr(a, name), getattr(b, name)) for name in shared if shared[name]}
     return {name: pair for name, pair in pairs.items() if pair[0] != pair[1]}

@@ -81,6 +81,7 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "reader",
         "row_group_mb",
         "files",
+        "compression",
     ):
         del old[name]
     file = tmp_path / "old.json"
@@ -346,16 +347,16 @@ def test_data_from_before_the_layout_options_is_refused(tmp_path):
 )
 def test_the_layout_options_shape_the_files(tmp_path, benchmark, table, format):
     pytest.importorskip("duckdb")
-    options = (
-        f"--benchmark {benchmark} --scale {SCALE} --format {format} --row-group-mb 1 --files 2"
-    )
+    options = f"--benchmark {benchmark} --scale {SCALE} --format {format}"
+    options += " --row-group-mb 1 --files 2 --compression zstd"
     assert main(["generate", *options.split(), "--data", str(tmp_path)]) == 0
     files = [pq.ParquetFile(file) for file in (tmp_path / table).glob("*.parquet")]
     assert len(files) == 2
     assert all(file.num_row_groups > 1 for file in files)
+    assert files[0].metadata.row_group(0).column(0).compression == "ZSTD"
 
     engine = ENGINES["duckdb"]()
-    location = generate(benchmark, SCALE, format, tmp_path, 1, 2)[table]
+    location = generate(benchmark, SCALE, format, tmp_path, 1, 2, "zstd")[table]
     engine.register(table, location, format)
     [rows] = engine.connection.execute(f"SELECT count(*) FROM {table}").fetchone()
     assert rows == sum(file.metadata.num_rows for file in files)
@@ -369,6 +370,22 @@ def test_the_number_of_files_follows_the_table_size(benchmark, table, files):
     assert table in generator.tables_by_files(10, "auto")[files]
     assert list(generator.tables_by_files(SCALE, "auto")) == [1]
     assert list(generator.tables_by_files(10, 4)) == [4]
+
+
+def test_data_from_before_the_compression_option_is_snappy(tmp_path):
+    tables = generate("tpch", SCALE, data=tmp_path)
+    marker = tmp_path / "_murebench.json"
+    content = json.loads(marker.read_text())
+    assert content.pop("compression") == "snappy"
+    marker.write_text(json.dumps(content))
+    assert generate("tpch", SCALE, data=tmp_path) == tables
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpch", SCALE, data=tmp_path, compression="zstd")
+
+
+def test_unknown_compression():
+    with pytest.raises(ValueError, match="snappy, zstd"):
+        generate("tpch", SCALE, compression="lzo")
 
 
 @pytest.mark.parametrize("option", ["row_group_mb", "files"])

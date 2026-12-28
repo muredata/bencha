@@ -28,6 +28,7 @@ def run(
     data: str | Path | None = None,
     row_group_mb: int | None = None,
     files: int | str | None = None,
+    compression: str | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
@@ -35,7 +36,8 @@ def run(
     results folder in the murebench home.
 
     The tables are read from data, a folder or an s3:// or abfss:// URL, and created there if it is
-    empty. The default is a folder in the murebench home. See generate for row_group_mb and files.
+    empty. The default is a folder in the murebench home. See generate for row_group_mb, files
+    and compression.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -45,7 +47,7 @@ def run(
     if iterations < 1:
         raise ValueError("Iterations must be at least 1")
     scale = resolve_scale(benchmark, scale)
-    layout = resolve_layout(benchmark, row_group_mb, files)
+    layout = resolve_layout(benchmark, row_group_mb, files, compression)
     folder = open_folder(output)
 
     tables = generate(benchmark, scale, format, data, **layout)

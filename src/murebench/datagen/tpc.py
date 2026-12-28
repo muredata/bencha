@@ -7,20 +7,25 @@ from pathlib import Path
 from .base import DataGenerator
 
 FILE_MB = 128
+COMPRESSIONS = {"snappy": "SNAPPY", "zstd": "ZSTD(1)"}
 
 
 class TPCGenerator(DataGenerator):
     """What TPC-H and TPC-DS share. Subclasses name the benchmark and its tables."""
 
     benchmark: str
-    # Compressed MB per unit of scale, measured at scale 100. Tables that stay small have 0.
+    # MB per unit of scale with Snappy, measured at scale 100. Tables that stay small have 0.
+    # Zstandard files are about 20% smaller, but every compression gets the same number of files.
     tables: dict[str, float]
 
-    def create(self, root: Path, scale: float, *, row_group_mb: int, files: int | str) -> None:
+    def create(
+        self, root: Path, scale: float, *, row_group_mb: int, files: int | str, compression: str
+    ) -> None:
         program = shutil.which("tpcgen-cli", path=sysconfig.get_path("scripts")) or "tpcgen-cli"
         # Iceberg can only adopt files without field IDs.
         options = ["--scale-factor", f"{scale:g}", "--field-ids", "false"]
         options += ["--row-group-bytes", f"{row_group_mb}MB", "--output-dir", str(root)]
+        options += ["--compression", COMPRESSIONS[compression]]
         for count, tables in self.tables_by_files(scale, files).items():
             # With --parts, even 1, every table gets its own folder.
             split = ["--tables", ",".join(tables), "--parts", str(count)]

@@ -11,5 +11,5 @@ class DataGenerator(ABC):
     def create(self, root: Path, scale: float, **layout: int | str) -> None:
         """Write one directory of Parquet files per table under root, which exists and is empty.
 
-        The layout has row_group_mb and files, or nothing if the benchmark has no options.
+        The layout has row_group_mb, files and compression, or nothing without options.
         """

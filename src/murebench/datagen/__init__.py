@@ -14,7 +14,7 @@ from ..storage import filesystem, is_url
 from .base import DataGenerator
 from .clickbench import ClickBenchGenerator
 from .formats import FORMATS, add_delta, add_iceberg
-from .tpc import TPCDSGenerator, TPCHGenerator
+from .tpc import COMPRESSIONS, TPCDSGenerator, TPCHGenerator
 
 GENERATORS: dict[str, type[DataGenerator]] = {
     "tpch": TPCHGenerator,
@@ -22,7 +22,7 @@ GENERATORS: dict[str, type[DataGenerator]] = {
     "clickbench": ClickBenchGenerator,
 }
 
-DEFAULT_LAYOUT = {"row_group_mb": 128, "files": "auto"}
+DEFAULT_LAYOUT = {"row_group_mb": 128, "files": "auto", "compression": "snappy"}
 
 
 def resolve_scale(benchmark: str, scale: float) -> float:
@@ -40,10 +40,13 @@ def resolve_scale(benchmark: str, scale: float) -> float:
 
 
 def resolve_layout(
-    benchmark: str, row_group_mb: int | None, files: int | str | None
+    benchmark: str,
+    row_group_mb: int | None,
+    files: int | str | None,
+    compression: str | None,
 ) -> dict[str, int | str]:
     """Return the layout of the Parquet files, or nothing if the benchmark has only one."""
-    given = {"row_group_mb": row_group_mb, "files": files}
+    given = {"row_group_mb": row_group_mb, "files": files, "compression": compression}
     given = {name: value for name, value in given.items() if value is not None}
     if not GENERATORS[benchmark].has_options:
         if given:
@@ -51,7 +54,10 @@ def resolve_layout(
             warnings.warn(message, stacklevel=3)  # Points at the caller of run or generate.
         return {}
     layout = DEFAULT_LAYOUT | given
-    if any(value != "auto" and value < 1 for value in layout.values()):
+    if layout["compression"] not in COMPRESSIONS:
+        choices = ", ".join(COMPRESSIONS)
+        raise ValueError(f"Unknown compression {compression!r}, choose from {choices}")
+    if layout["row_group_mb"] < 1 or (layout["files"] != "auto" and layout["files"] < 1):
         raise ValueError("Row group size and files must be at least 1")
     return layout
 
@@ -63,6 +69,7 @@ def generate(
     data: str | Path | None = None,
     row_group_mb: int | None = None,
     files: int | str | None = None,
+    compression: str | None = None,
 ) -> dict[str, str]:
     """Create the data if it is missing. Return {table: location} for the format.
 
@@ -71,10 +78,11 @@ def generate(
 
     For TPC-H and TPC-DS, row_group_mb is the size of the Parquet row groups before compression
     (default 128). files is the number of files per table, though small tables can get fewer. The
-    default, auto, splits each table into files of about 128 MB.
+    default, auto, splits each table into files of about 128 MB. compression is snappy
+    (default) or zstd.
     """
     scale = resolve_scale(benchmark, scale)
-    layout = resolve_layout(benchmark, row_group_mb, files)
+    layout = resolve_layout(benchmark, row_group_mb, files, compression)
     if format not in FORMATS:
         raise ValueError(f"Unknown format {format!r}, choose from {', '.join(FORMATS)}")
     create = partial(GENERATORS[benchmark]().create, scale=scale, **layout)
@@ -128,7 +136,10 @@ def _fill(root: str, create: Callable[[Path], None], content: dict) -> None:
     files = filesystem(root)
     marker = f"{root}/_murebench.json"
     if files.exists(marker):
-        if (found := json.loads(files.cat_file(marker))) != content:
+        found = json.loads(files.cat_file(marker))
+        if "files" in found:
+            found.setdefault("compression", "snappy")  # Older data doesn't tell, but it is Snappy.
+        if found != content:
             raise ValueError(f"{root} already has other data: {found}, not {content}")
         return
     if files.exists(root) and files.ls(root):

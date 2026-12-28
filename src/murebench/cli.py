@@ -3,7 +3,7 @@ import sys
 
 from .benchmarks import BENCHMARKS
 from .comparison import compare
-from .datagen import FORMATS, generate
+from .datagen import COMPRESSIONS, FORMATS, generate
 from .engines import ENGINES
 from .results import QueryResult, join, load_result, saved_results
 from .runner import run
@@ -34,6 +34,7 @@ def _parser() -> argparse.ArgumentParser:
         "--row-group-mb", type=int, help="TPC only, Parquet row group size (default 128)"
     )
     data.add_argument("--files", type=int, help="TPC only, files per table (default by size)")
+    data.add_argument("--compression", choices=COMPRESSIONS, help="TPC only (default snappy)")
 
     runs = commands.add_parser("run", parents=[data], help="run a benchmark")
     runs.add_argument("--platform", required=True, choices=ENGINES)
@@ -80,6 +81,7 @@ def _run(args) -> int:
         data=args.data,
         row_group_mb=args.row_group_mb,
         files=args.files,
+        compression=args.compression,
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
     print(f"saved {join(args.output, result.id + '.json') if args.output else result.id}")
@@ -88,7 +90,13 @@ def _run(args) -> int:
 
 def _generate(args) -> int:
     tables = generate(
-        args.benchmark, args.scale, args.format, args.data, args.row_group_mb, args.files
+        args.benchmark,
+        args.scale,
+        args.format,
+        args.data,
+        args.row_group_mb,
+        args.files,
+        args.compression,
     )
     for name, location in tables.items():
         print(f"{name}\t{location}")
