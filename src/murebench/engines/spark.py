@@ -2,8 +2,7 @@ import logging
 import os
 from urllib.parse import urlsplit
 
-from ..credentials import azure_key
-from ..storage import is_url
+from ..storage import azure_key, is_url
 from .base import Engine
 from .hadoop import CloudStorage
 

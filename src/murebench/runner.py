@@ -16,7 +16,7 @@ from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
 from .digest import digest
 from .engines import ENGINES, Engine
-from .results import QueryResult, RunResult, open_folder, save
+from .results import QueryResult, RunResult, create_folder, save
 
 
 def run(
@@ -56,7 +56,7 @@ def run(
     scale = resolve_scale(benchmark, scale)
     layout = resolve_layout(benchmark, row_group_mb, files, compression)
     config = load_config(config)
-    folder = open_folder(output)
+    folder = create_folder(output)
 
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     # The engine starts first, so that a bad config fails before the data is generated.
@@ -96,7 +96,7 @@ def run(
         config=hide_secrets(config),
         **layout,
     )
-    save(result, *folder)
+    save(result, folder)
     return result
 
 

@@ -1,10 +1,12 @@
+import shutil
 import sys
+import urllib.request
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from ..paths import download, home
+from ..storage import home
 from .base import DataGenerator
 
 SOURCE = "https://datasets.clickhouse.com/hits_compatible/athena_partitioned/hits_{}.parquet"
@@ -23,6 +25,19 @@ class ClickBenchGenerator(DataGenerator):
             raw = download(SOURCE.format(i), home() / "downloads" / f"hits_{i}.parquet")
             _add_types(raw, root / "hits" / raw.name)
             raw.unlink()
+
+
+def download(url: str, target: Path) -> Path:
+    """Download url to target once. A partial download never counts as done."""
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(target.name + ".partial")
+        # The ClickBench server refuses the default user agent of Python.
+        request = urllib.request.Request(url, headers={"User-Agent": "murebench"})
+        with urllib.request.urlopen(request, timeout=60) as response, partial.open("wb") as file:
+            shutil.copyfileobj(response, file)
+        partial.replace(target)
+    return target
 
 
 def _add_types(source: Path, target: Path) -> None:

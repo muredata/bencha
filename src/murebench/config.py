@@ -15,10 +15,9 @@ SECRET = re.compile(
 def load_config(config: dict | str | Path | None) -> dict[str, str]:
     """Return the settings as text, from a dictionary or the path or URL of a JSON file."""
     if isinstance(config, str | Path):
-        location = str(config)
-        path = location if storage.is_url(location) else str(Path(location).expanduser().resolve())
+        location = storage.resolve(config)
         try:
-            config = json.loads(storage.filesystem(location).cat_file(path))
+            config = json.loads(storage.filesystem(location).cat_file(location))
         except ValueError as error:
             raise ValueError(f"{location} is not a JSON file") from error
     if not isinstance(config or {}, dict):

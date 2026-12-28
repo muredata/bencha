@@ -1,8 +1,7 @@
 from importlib.metadata import version
 from importlib.util import find_spec
 
-from ..credentials import aws_login
-from ..storage import iceberg_options, options
+from ..storage import aws_login, iceberg_options, options
 from .base import Engine
 
 

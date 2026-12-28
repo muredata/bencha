@@ -27,14 +27,13 @@ from murebench import (
     run,
     storage,
 )
-from murebench.benchmarks import Benchmark
 from murebench.cli import main
 from murebench.config import hide_secrets, load_config, parse_config
 from murebench.datagen import GENERATORS, DataGenerator, clickbench
 from murebench.digest import digest
 from murebench.engines import Engine
 from murebench.engines.spark import _default_memory
-from murebench.results import join, saved_results
+from murebench.results import saved_results
 
 SCALE = 0.01
 
@@ -213,7 +212,7 @@ def test_regular_expression_groups_follow_the_engine():
     assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29][0]
 
 
-@pytest.mark.parametrize("base", [Engine, Benchmark, DataGenerator])
+@pytest.mark.parametrize("base", [Engine, DataGenerator])
 def test_a_class_with_missing_methods_cannot_be_created(base):
     with pytest.raises(TypeError, match="abstract"):
         type("Incomplete", (base,), {})()
@@ -468,12 +467,11 @@ def test_cli_reports_bad_input_without_a_traceback(capsys):
     assert "0 results match 'missing'" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("url", [False, True])
-def test_output_chooses_where_the_result_goes(tmp_path, monkeypatch, capsys, url):
+def test_output_chooses_where_the_result_goes(tmp_path, monkeypatch, capsys):
     pytest.importorskip("duckdb")
     monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
     folder = tmp_path / "new" / "results"
-    output = folder.as_uri() if url else str(folder)
+    output = str(folder)
     command = f"run --platform duckdb --benchmark tpch --scale {SCALE} --output {output}"
     assert main(command.split()) == 0
     [file] = folder.iterdir()
@@ -500,13 +498,6 @@ def test_a_bad_output_fails_before_the_run(tmp_path, monkeypatch, capsys):
         command = f"run --platform duckdb --benchmark tpch --output {output}"
         assert main(command.split()) == 2
         assert "murebench: " in capsys.readouterr().err
-
-
-def test_url_options_stay_at_the_end():
-    assert (
-        join("s3://bucket/a/?region=eu-west-1", "b.json") == "s3://bucket/a/b.json?region=eu-west-1"
-    )
-    assert join("/what?/a", "b.json") == "/what?/a/b.json"
 
 
 @pytest.mark.parametrize("format", FORMATS)

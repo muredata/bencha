@@ -1,7 +1,6 @@
 """Benchmark data. To add a benchmark, subclass DataGenerator and list it here."""
 
 import json
-import os
 import shutil
 import warnings
 from collections.abc import Callable
@@ -9,8 +8,7 @@ from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ..paths import home
-from ..storage import check_lakehouse, filesystem, is_url
+from ..storage import filesystem, home, is_url, resolve
 from .base import DataGenerator
 from .clickbench import ClickBenchGenerator
 from .formats import FORMATS, add_delta, add_iceberg
@@ -90,7 +88,7 @@ def generate(
     if data is None:
         root = _default_folder(benchmark, scale, layout, create)
     else:
-        root = _location(data)
+        root = resolve(data)
         _fill(root, create, {"benchmark": benchmark, "scale": scale, **layout})
 
     entries = filesystem(root).ls(root, detail=True)
@@ -118,18 +116,6 @@ def _default_folder(
         create(building)
         building.replace(root)
     return str(root)
-
-
-def _location(data: str | Path) -> str:
-    """Return the place that the user chose as a URL or an absolute path."""
-    location = str(data).rstrip("/")
-    if is_url(location):
-        return location
-    if "://" in location:
-        raise ValueError(f"The data must go to a folder, s3:// or abfss://, not {data}")
-    check_lakehouse(location)
-    # Keep symbolic links, because the real path of a mount can change between sessions.
-    return os.path.abspath(os.path.expanduser(data))
 
 
 def _fill(root: str, create: Callable[[Path], None], content: dict) -> None:

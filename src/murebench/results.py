@@ -1,12 +1,9 @@
 import json
-import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from pyarrow import fs
-
-from . import storage
-from .paths import home
+from .storage import filesystem, home, resolve
 
 
 @dataclass
@@ -45,39 +42,42 @@ class RunResult:
     config: dict = field(default_factory=dict)  # given by the user, with the secrets hidden
 
 
-def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:
+def create_folder(output: str | Path | None = None) -> str:
     """Create the folder that results go to, so that a bad one fails before a long run."""
-    location = str(output or _default())
-    storage.check_lakehouse(location)
-    filesystem, folder = _filesystem(location)
-    if location.startswith("s3://"):
-        # Otherwise create_dir would create a bucket that is missing, such as a misspelled one.
-        bucket = folder.partition("/")[0]
-        if filesystem.get_file_info(bucket).type == fs.FileType.NotFound:
-            raise ValueError(f"There is no bucket {bucket}")
-    filesystem.create_dir(folder)
-    return filesystem, folder
+    folder = resolve(output or _default())
+    files = filesystem(folder)
+    if folder.startswith("s3://"):
+        # Otherwise mkdir would create a bucket that is missing, such as a misspelled one.
+        bucket = urlsplit(folder).netloc
+        try:
+            files.info(bucket)  # Not exists, which also says no without credentials.
+        except FileNotFoundError as error:
+            raise ValueError(f"There is no bucket {bucket}") from error
+    if not files.isdir(folder):
+        files.mkdir(folder)
+    return folder
 
 
-def save(result: RunResult, filesystem: fs.FileSystem, folder: str) -> None:
-    with filesystem.open_output_stream(f"{folder}/{result.id}.json") as file:
-        file.write(json.dumps(asdict(result), indent=2).encode())
+def save(result: RunResult, folder: str) -> None:
+    content = json.dumps(asdict(result), indent=2).encode()
+    filesystem(folder).pipe_file(f"{folder}/{result.id}.json", content)
 
 
 def load_result(name: str | Path) -> RunResult:
     """Load a result by its id, its path or URL, or the start of any of them."""
     name = str(name)
-    filesystem, path = _filesystem(name)
-    if not filesystem.get_file_info(path).is_file:
+    path = resolve(name)
+    files = filesystem(path)
+    if not files.isfile(path):
         folder, slash, start = name.rpartition("/")
         saved = saved_results(folder + slash or None)
         matches = [m for m in saved if m.rpartition("/")[2].startswith(start)]
         if len(matches) != 1:
             names = "".join(f"\n  {m}" for m in matches)
             raise ValueError(f"{len(matches)} results match {name!r}{names}")
-        filesystem, path = _filesystem(matches[0])
-    with filesystem.open_input_stream(path) as file:
-        content = file.read()
+        path = resolve(matches[0])
+        files = filesystem(path)
+    content = files.cat_file(path)
     try:
         data = json.loads(content)
         data["queries"] = [QueryResult(**query) for query in data["queries"]]
@@ -88,37 +88,16 @@ def load_result(name: str | Path) -> RunResult:
 
 def saved_results(output: str | Path | None = None) -> list[str]:
     """Return the paths or URLs of the saved results, oldest first."""
-    location = str(output or _default())
-    filesystem, folder = _filesystem(location)
+    folder = resolve(output or _default())
+    files = filesystem(folder)
     # Nothing is saved in the default folder before the first run, but a given one must exist.
-    files = filesystem.get_file_info(fs.FileSelector(folder, allow_not_found=output is None))
-    files = [f for f in files if f.is_file and f.extension == "json"]
-    return [join(location, f.base_name) for f in sorted(files, key=lambda f: (f.mtime, f.path))]
-
-
-def join(location: str | Path, name: str) -> str:
-    """Add a file name to a folder. A URL can end in options, such as ?region=eu-west-1."""
-    folder, mark, options = str(location), "", ""
-    if _is_url(location):
-        folder, mark, options = folder.partition("?")
-    return f"{folder.rstrip('/')}/{name}{mark}{options}"
+    if output is None and not files.exists(folder):
+        return []
+    found = [f for f in files.ls(folder, detail=True) if f["name"].endswith(".json")]
+    found.sort(key=lambda f: (f.get("mtime", 0), f["name"]))
+    location = str(output or folder).rstrip("/")
+    return [f"{location}/{f['name'].rpartition('/')[2]}" for f in found]
 
 
 def _default() -> Path:
     return home() / "results"
-
-
-def _is_url(location: str | Path) -> bool:
-    # Two letters or more, because C:/ is a Windows drive.
-    return re.match(r"[A-Za-z][A-Za-z0-9+.-]+:/", str(location)) is not None
-
-
-def _filesystem(location: str | Path) -> tuple[fs.FileSystem, str]:
-    if storage.is_url(str(location)) and "?" not in str(location):
-        # PyArrow can't reach OneLake or use aws login. It does take options, such as ?region=.
-        files = storage.filesystem(str(location))
-        return fs.PyFileSystem(fs.FSSpecHandler(files)), files._strip_protocol(str(location))
-    if _is_url(location):
-        filesystem, path = fs.FileSystem.from_uri(str(location))
-        return filesystem, path.rstrip("/")
-    return fs.LocalFileSystem(), Path(location).expanduser().resolve().as_posix()

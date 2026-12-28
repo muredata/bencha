@@ -6,7 +6,7 @@ from .comparison import compare
 from .config import parse_config
 from .datagen import COMPRESSIONS, FORMATS, generate
 from .engines import ENGINES
-from .results import QueryResult, join, load_result, saved_results
+from .results import QueryResult, load_result, saved_results
 from .runner import run
 
 
@@ -92,7 +92,8 @@ def _run(args) -> int:
         config=parse_config(args.config),
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
-    print(f"saved {join(args.output, result.id + '.json') if args.output else result.id}")
+    saved = f"{args.output.rstrip('/')}/{result.id}.json" if args.output else result.id
+    print(f"saved {saved}")
     return 1 if result.failed else 0
 
 

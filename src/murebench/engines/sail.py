@@ -1,8 +1,7 @@
 import os
 from unittest.mock import patch
 
-from ..credentials import aws_login
-from ..storage import options
+from ..storage import aws_login, options
 from .spark import SparkSQL
 
 
