@@ -10,7 +10,7 @@ from statistics import median
 from time import perf_counter
 from uuid import uuid4
 
-from . import queries
+from . import queries, reference
 from .config import hide_secrets, load_config
 from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
@@ -58,6 +58,7 @@ def run(
     config = load_config(config)
     folder = create_folder(output)
 
+    expected = reference.load(benchmark, scale)
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     # The engine starts first, so that a bad config fails before the data is generated.
     with _closing(ENGINES[platform](config)) as engine:
@@ -70,7 +71,7 @@ def run(
         reader = None if format == "parquet" else engine.reader(format)
         measured = []
         for number, parts in statements.items():
-            measured.append(_measure(engine, number, parts, iterations))
+            measured.append(_measure(engine, number, parts, iterations, expected.get(number)))
             if on_query:
                 on_query(measured[-1])
 
@@ -112,7 +113,9 @@ def _closing(engine: Engine):
             warnings.warn(f"The engine did not close: {error}", stacklevel=4)
 
 
-def _measure(engine, number: int, parts: list[str], iterations: int) -> QueryResult:
+def _measure(
+    engine, number: int, parts: list[str], iterations: int, expected: str | None
+) -> QueryResult:
     times, rows, values, error = [], None, None, None
     try:
         for _ in range(iterations):
@@ -125,4 +128,5 @@ def _measure(engine, number: int, parts: list[str], iterations: int) -> QueryRes
     except Exception as e:
         error = f"{type(e).__name__}: {e}"
     seconds = median(times) if error is None else None
-    return QueryResult(number, seconds, times, rows, error, values)
+    correct = values == expected if values and expected else None
+    return QueryResult(number, seconds, times, rows, error, values, correct)

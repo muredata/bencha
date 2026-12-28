@@ -14,6 +14,7 @@ class QueryResult:
     rows: int | None
     error: str | None
     digest: str | None = None  # of the values. Older results don't have it.
+    correct: bool | None = None  # if the values match the reference, or None if not checked
 
 
 @dataclass

@@ -901,3 +901,20 @@ def test_an_interrupted_delta_conversion_is_finished(tmp_path):
     log.mkdir()
     assert generate("tpch", SCALE, "delta", data=tmp_path) == tables
     assert list(log.glob("*.json"))
+
+
+def test_the_answers_match_the_reference(capsys):
+    options = ["--platform", "duckdb", "--iterations", "1"]
+    assert main(["run", *options, "--benchmark", "tpch"]) == 0
+    assert "22 of 22 answers match the reference\n" in capsys.readouterr().out
+    assert main(["run", *options, "--benchmark", "tpch", "--scale", str(SCALE)]) == 0
+    assert "answers not checked" in capsys.readouterr().out
+
+
+def test_a_different_answer_is_reported(monkeypatch, capsys):
+    monkeypatch.setattr("murebench.reference.load", lambda *_: {1: "other"})
+    options = ["--platform", "duckdb", "--iterations", "1", "--queries", "1,6"]
+    assert main(["run", *options, "--benchmark", "tpch"]) == 0
+    printed = capsys.readouterr().out
+    assert "4 rows  different from the reference\n" in printed
+    assert "0 of 1 answers match the reference, 1 can't be checked\n" in printed

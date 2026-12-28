@@ -6,7 +6,7 @@ from .comparison import compare
 from .config import parse_config
 from .datagen import COMPRESSIONS, FORMATS, generate
 from .engines import ENGINES
-from .results import QueryResult, load_result, saved_results
+from .results import QueryResult, RunResult, load_result, saved_results
 from .runner import run
 
 
@@ -73,7 +73,8 @@ def _run(args) -> int:
         if query.error:
             print(f"{query.query:>5}    failed  {query.error.splitlines()[0][:100]}")
         else:
-            print(f"{query.query:>5} {query.seconds:>8.3f}s  {query.rows} rows")
+            note = "  different from the reference" if query.correct is False else ""
+            print(f"{query.query:>5} {query.seconds:>8.3f}s  {query.rows} rows{note}")
         sys.stdout.flush()
 
     result = run(
@@ -92,9 +93,19 @@ def _run(args) -> int:
         config=parse_config(args.config),
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
+    print(_answers(result))
     saved = f"{args.output.rstrip('/')}/{result.id}.json" if args.output else result.id
     print(f"saved {saved}")
     return 1 if result.failed else 0
+
+
+def _answers(result: RunResult) -> str:
+    if result.scale != 1:
+        return "answers not checked, only scale 1 has a reference"
+    checked = [q.correct for q in result.queries if q.correct is not None]
+    text = f"{sum(checked)} of {len(checked)} answers match the reference"
+    unchecked = len(result.queries) - result.failed - len(checked)
+    return f"{text}, {unchecked} can't be checked" if unchecked else text
 
 
 def _generate(args) -> int:

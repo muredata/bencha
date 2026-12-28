@@ -74,6 +74,8 @@ murebench run --platform duckdb --benchmark tpch --output ./results
 murebench results ./results
 ```
 
+At scale 1, `run` also checks the answers against a [reference](../src/murebench/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers.
+
 `compare` takes the id, path or URL of two results, or the start of one if only one result matches. It shows:
 
 - the times of each query
