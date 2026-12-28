@@ -1,0 +1,79 @@
+import os
+import platform as machine
+from collections.abc import Callable
+from datetime import datetime, timezone
+from importlib.metadata import version
+from statistics import median
+from time import perf_counter
+from uuid import uuid4
+
+from . import queries
+from .datagen import generate
+from .engines import ENGINES
+from .results import QueryResult, RunResult, save
+
+
+def run(
+    platform: str,
+    benchmark: str,
+    scale: float = 1,
+    format: str = "parquet",
+    only: list[int] | None = None,
+    iterations: int = 3,
+    on_query: Callable[[QueryResult], None] | None = None,
+) -> RunResult:
+    """Run a benchmark, save the result as JSON and return it.
+
+    Data generation and table registration are not part of the query times. A query that fails is
+    recorded with its error and the run goes on.
+    """
+    if platform not in ENGINES:
+        raise ValueError(f"Unknown platform {platform!r}, choose from {', '.join(ENGINES)}")
+    if iterations < 1:
+        raise ValueError("Iterations must be at least 1")
+
+    tables = generate(benchmark, scale, format)
+    statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
+    engine = ENGINES[platform]()
+    try:
+        for name, location in tables.items():
+            engine.register(name, location, format)
+        measured = []
+        for number, sql in statements.items():
+            measured.append(_measure(engine, number, sql, iterations))
+            if on_query:
+                on_query(measured[-1])
+    finally:
+        engine.close()
+
+    now = datetime.now(timezone.utc)
+    result = RunResult(
+        id=f"{platform}-{benchmark}-sf{scale:g}-{format}-{now:%Y%m%dT%H%M%S}-{uuid4().hex[:4]}",
+        platform=platform,
+        engine_version=engine.version,
+        benchmark=benchmark,
+        scale=scale,
+        format=format,
+        iterations=iterations,
+        finished_at=now.isoformat(timespec="seconds"),
+        murebench_version=version("murebench"),
+        machine={"system": machine.platform(), "cpus": os.cpu_count()},
+        total_seconds=sum(q.seconds for q in measured if q.error is None),
+        failed=sum(q.error is not None for q in measured),
+        queries=measured,
+    )
+    save(result)
+    return result
+
+
+def _measure(engine, number: int, sql: str, iterations: int) -> QueryResult:
+    times, rows, error = [], None, None
+    try:
+        for _ in range(iterations):
+            start = perf_counter()
+            rows = engine.query(sql)
+            times.append(perf_counter() - start)
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"
+    seconds = median(times) if error is None else None
+    return QueryResult(number, seconds, times, rows, error)
