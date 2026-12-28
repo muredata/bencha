@@ -122,7 +122,7 @@ def _compare(args) -> int:
     print(_line("total", comparison.first_total, comparison.second_total))
     print(f"\nThe total covers the {comparison.compared} queries that both runs finished.")
     if any(row.same_values is False for row in comparison.queries):
-        print("Different values can be fine: engines round halves and pick tied rows their own way.")
+        print("Different values can be fine: engines round halves and pick tied rows differently.")
     if any(row.same_rows and row.same_values is None for row in comparison.queries):
         print("Some values were not compared, because an older result doesn't have them.")
     return 0
