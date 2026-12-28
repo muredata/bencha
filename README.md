@@ -4,9 +4,9 @@ A tiny benchmarking toolbox for query engines.
 
 ### Benchmarks
 
-- **TPC-H**: 22 queries
-- **TPC-DS**: 99 queries
-- **ClickBench**: 43 queries
+- **[TPC-H](https://www.tpc.org/tpch/)**: 22 queries, data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs)
+- **[TPC-DS](https://www.tpc.org/tpcds/)**: 99 queries, data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs)
+- **[ClickBench](https://github.com/ClickHouse/ClickBench)**: 43 queries
 
 ### Engines
 
