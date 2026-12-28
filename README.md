@@ -18,7 +18,7 @@ A tiny benchmarking toolbox for query engines.
 | [`sail`](https://github.com/lakehq/sail) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`fabric_spark`](https://learn.microsoft.com/en-us/fabric/data-engineering/runtime) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`databricks_spark`](https://docs.databricks.com/aws/en/release-notes/runtime/) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`emr_spark`](https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html) | ✓ [sf10] | ✓ [sf10] | |
+| [`emr_spark`](https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
 Note: tested with snappy Parquet. Pending: Delta, Iceberg, zstd and larger scales.
 
