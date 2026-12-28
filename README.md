@@ -57,4 +57,4 @@ saved duckdb-tpch-sf1-parquet-20261228T174357-6b8b
 
 ### License
 
-[MIT](https://github.com/muredata/murebench/blob/main/LICENSE)
+murebench is open source under the [MIT License](https://github.com/muredata/murebench/blob/main/LICENSE).
