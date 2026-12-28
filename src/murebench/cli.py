@@ -33,7 +33,7 @@ def _parser() -> argparse.ArgumentParser:
     data.add_argument(
         "--row-group-mb", type=int, help="TPC only, Parquet row group size (default 128)"
     )
-    data.add_argument("--files", type=int, help="TPC only, Parquet files per table (default 1)")
+    data.add_argument("--files", type=int, help="TPC only, files per table (default by size)")
 
     runs = commands.add_parser("run", parents=[data], help="run a benchmark")
     runs.add_argument("--platform", required=True, choices=ENGINES)

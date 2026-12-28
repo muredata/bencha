@@ -35,7 +35,7 @@ murebench generate --benchmark clickbench --format iceberg
 murebench generate --benchmark tpch --scale 100 --row-group-mb 256 --files 16
 ```
 
-For TPC-H and TPC-DS, `--row-group-mb` sets the size of the Parquet row groups before compression (default 128) and `--files` the number of files per table (default 1, and small tables can get fewer). Give `run` the same options to use that data.
+For TPC-H and TPC-DS, `--row-group-mb` sets the size of the Parquet row groups before compression (default 128) and `--files` the number of files per table. By default, each table is split into files of about 128 MB. Give `run` the same options to use that data.
 
 `--data` chooses where the tables go, and later runs reuse them:
 

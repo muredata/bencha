@@ -39,7 +39,7 @@ class RunResult:
     format_version: str | None = None  # of the tables: Iceberg format or Delta protocol
     reader: str | None = None  # library that reads the format, with its version
     row_group_mb: int | None = None  # None for ClickBench, which keeps its original files
-    files: int | None = None  # per table
+    files: int | str | None = None  # per table, or auto
 
 
 def open_folder(output: str | Path | None = None) -> tuple[fs.FileSystem, str]:
