@@ -10,7 +10,8 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "deltalake>=1.7",
-    "pyarrow>=21",
+    # Fabric notebooks ship pyarrow 17. Upgrading it in a running session breaks the import.
+    "pyarrow>=17",
     "pyiceberg[sql-sqlite]>=0.12",
     "sqlglot>=30",
     "tpcgen-cli>=4.0,<5",
