@@ -12,10 +12,10 @@ A tiny benchmarking toolbox for query engines.
 
 | Engine | TPC-H | TPC-DS | ClickBench |
 |---|---|---|---|
-| `duckdb` | ✓ [sf10] | ✓ [sf10] | ✓ |
-| `polars` | ✓ [sf10] | ✓ [sf10] | ✓ |
-| `spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
-| `sail` | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`duckdb`](https://github.com/duckdb/duckdb) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`polars`](https://github.com/pola-rs/polars) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`spark`](https://github.com/apache/spark) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`sail`](https://github.com/lakehq/sail) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `fabric_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `databricks_spark` | ✓ [sf10] | ✓ [sf10] | ✓ |
 | `emr_spark` | ✓ [sf10] | ✓ [sf10] | |
