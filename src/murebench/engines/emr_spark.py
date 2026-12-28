@@ -15,4 +15,4 @@ class EmrSpark(Spark):
         self.runtime_version = self.session.conf.get("spark.emr.releaseLabel", None)
 
     def start(self):
-        raise ValueError("emr_spark has to run inside an EMR job, as in examples/emr_job.py")
+        raise ValueError("emr_spark has to run inside an EMR job, as in examples/spark_job.py")

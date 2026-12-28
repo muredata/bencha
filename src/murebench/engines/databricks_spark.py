@@ -4,7 +4,7 @@ from .spark import Spark
 
 
 class DatabricksSpark(Spark):
-    """Spark in a Databricks notebook, on the session that Databricks starts.
+    """Spark in Databricks, on the session of the notebook or the job.
 
     The data has to be in a volume. Its path, /Volumes/..., is the same for Python and Spark.
     """
@@ -28,4 +28,4 @@ class DatabricksSpark(Spark):
         return None
 
     def start(self):
-        raise ValueError("databricks_spark has to run inside a Databricks notebook")
+        raise ValueError("databricks_spark has to run inside Databricks, in a notebook or a job")

@@ -395,6 +395,12 @@ def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(platform_sess
     platform_session.stop.assert_not_called()
 
 
+@pytest.mark.parametrize("option", ["data", "output"])
+def test_a_lakehouse_that_is_not_mounted_is_refused(option):
+    with pytest.raises(ValueError, match="only mounts it in notebooks"):
+        run("duckdb", "tpch", SCALE, **{option: "/lakehouse/default/Files/bench"})
+
+
 def test_databricks_spark_reads_volumes_and_records_its_settings(platform_session, monkeypatch):
     monkeypatch.setenv("DATABRICKS_RUNTIME_VERSION", "18.0")
     engine = ENGINES["databricks_spark"]()

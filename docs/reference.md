@@ -10,7 +10,7 @@ pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench
 
 ## Engines
 
-`fabric_spark` and `databricks_spark` run inside a notebook, and `emr_spark` inside [an EMR job](../examples/emr_job.py).
+`fabric_spark`, `databricks_spark` and `emr_spark` run on their platform, as a Spark job. [spark_job.py](../examples/spark_job.py) is the script for all three and explains how to submit it. `fabric_spark` and `databricks_spark` also run in a notebook.
 
 ## Data
 
@@ -23,9 +23,10 @@ pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench
 | Where | Path |
 |---|---|
 | Local | `./data/tpch_sf1` |
-| Microsoft Fabric | `/lakehouse/default/Tables/tpch_sf1` or `/lakehouse/default/Files/tpch_sf1` |
+| Fabric notebook | `/lakehouse/default/Tables/tpch_sf1` or `/lakehouse/default/Files/tpch_sf1` |
+| Fabric notebook or job | `abfss://workspace@onelake.dfs.fabric.microsoft.com/name.Lakehouse/Files/tpch_sf1` |
 | Databricks | `/Volumes/main/bench/tpch_sf1` |
-| Azure or OneLake | `abfss://container@account.dfs.core.windows.net/tpch_sf1` |
+| Azure | `abfss://container@account.dfs.core.windows.net/tpch_sf1` |
 | Amazon S3 | `s3://bucket/tpch_sf1` |
 
 TPC-H and TPC-DS have options for the Parquet files. Give `run` the same ones to use that data:

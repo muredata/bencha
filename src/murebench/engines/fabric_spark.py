@@ -2,7 +2,7 @@ from .spark import Spark
 
 
 class FabricSpark(Spark):
-    """Spark in a Microsoft Fabric notebook, on the session that Fabric starts."""
+    """Spark in Microsoft Fabric, on the session of the notebook or the Spark job."""
 
     recorded = (
         "spark.native.enabled",
@@ -19,7 +19,7 @@ class FabricSpark(Spark):
         self.runtime_version = self.runtimes.get(".".join(self.version.split(".")[:2]))
 
     def start(self):
-        raise ValueError("fabric_spark has to run inside a Fabric notebook, with murebench.run")
+        raise ValueError("fabric_spark has to run inside Fabric, in a notebook or a Spark job")
 
     def register(self, name: str, location: str, format: str) -> None:
         # Python sees the lakehouse as a mounted folder. Spark takes paths relative to it and reads
