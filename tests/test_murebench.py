@@ -69,11 +69,19 @@ def test_compare_tells_the_versions_that_differ():
     assert compare(new, other).versions == {"format_version": ("1", "2"), "reader": ("lib 1", None)}
     other = replace(new, platform="polars", engine_version="3", reader="other 1")
     assert compare(new, other).versions == {}
+    assert compare(old, replace(old, files=4)).versions == {"files": (None, 4)}
 
 
 def test_a_result_from_before_the_versions_still_loads(tmp_path):
     old = asdict(result([1]))
-    for name in ("engine_settings", "runtime_version", "format_version", "reader"):
+    for name in (
+        "engine_settings",
+        "runtime_version",
+        "format_version",
+        "reader",
+        "row_group_mb",
+        "files",
+    ):
         del old[name]
     file = tmp_path / "old.json"
     file.write_text(json.dumps(old))
@@ -136,6 +144,8 @@ def test_clickbench_ignores_the_scale_with_a_warning(monkeypatch, tmp_path):
         outcome = run("duckdb", "clickbench", SCALE, iterations=1, data=tmp_path)
     assert [w.filename for w in caught] == [__file__]
     assert (outcome.scale, outcome.queries[0].rows) == (1, 2)
+    with pytest.warns(UserWarning, match="Ignoring files"):
+        generate("clickbench", data=tmp_path, files=4)
 
 
 def test_iceberg_metadata_is_built_once():
@@ -320,6 +330,41 @@ def test_data_of_another_benchmark_or_scale_is_refused(tmp_path):
         generate("tpch", 1, data=tmp_path)
     with pytest.raises(ValueError, match="already has other data"):
         generate("tpcds", SCALE, data=tmp_path)
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpch", SCALE, data=tmp_path, files=2)
+
+
+def test_data_from_before_the_layout_options_is_refused(tmp_path):
+    (tmp_path / "_murebench.json").write_text(json.dumps({"benchmark": "tpch", "scale": SCALE}))
+    with pytest.raises(ValueError, match="'row_group_mb': 128, 'files': 1"):
+        generate("tpch", SCALE, data=tmp_path)
+
+
+@pytest.mark.parametrize("format", FORMATS)
+@pytest.mark.parametrize(
+    "benchmark, table", [("tpch", "lineitem"), ("tpcds", "customer_demographics")]
+)
+def test_the_layout_options_shape_the_files(tmp_path, benchmark, table, format):
+    pytest.importorskip("duckdb")
+    options = (
+        f"--benchmark {benchmark} --scale {SCALE} --format {format} --row-group-mb 1 --files 2"
+    )
+    assert main(["generate", *options.split(), "--data", str(tmp_path)]) == 0
+    files = [pq.ParquetFile(file) for file in (tmp_path / table).glob("*.parquet")]
+    assert len(files) == 2
+    assert all(file.num_row_groups > 1 for file in files)
+
+    engine = ENGINES["duckdb"]()
+    location = generate(benchmark, SCALE, format, tmp_path, 1, 2)[table]
+    engine.register(table, location, format)
+    [rows] = engine.connection.execute(f"SELECT count(*) FROM {table}").fetchone()
+    assert rows == sum(file.metadata.num_rows for file in files)
+
+
+@pytest.mark.parametrize("option", ["row_group_mb", "files"])
+def test_layout_options_must_be_positive(option):
+    with pytest.raises(ValueError, match="at least 1"):
+        generate("tpch", SCALE, **{option: 0})
 
 
 def test_a_folder_with_other_files_is_left_alone(tmp_path, capsys):
@@ -330,7 +375,7 @@ def test_a_folder_with_other_files_is_left_alone(tmp_path, capsys):
 
 
 def test_an_interrupted_run_never_looks_complete(tmp_path, monkeypatch):
-    def interrupted(self, root, scale):
+    def interrupted(self, root, scale, **layout):
         (root / "orders").mkdir()
         raise KeyboardInterrupt
 

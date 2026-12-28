@@ -4,6 +4,8 @@ import json
 import os
 import shutil
 import warnings
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -20,12 +22,14 @@ GENERATORS: dict[str, type[DataGenerator]] = {
     "clickbench": ClickBenchGenerator,
 }
 
+DEFAULT_LAYOUT = {"row_group_mb": 128, "files": 1}
+
 
 def resolve_scale(benchmark: str, scale: float) -> float:
     """Return the scale to use: the given one, or 1 if the benchmark has only one size."""
     if benchmark not in GENERATORS:
         raise ValueError(f"Unknown benchmark {benchmark!r}, choose from {', '.join(GENERATORS)}")
-    if not GENERATORS[benchmark].has_scale:
+    if not GENERATORS[benchmark].has_options:
         if scale != 1:
             message = f"{benchmark} has no scale. Ignoring {scale:g} and using the full dataset."
             warnings.warn(message, stacklevel=3)  # Points at the caller of run or generate.
@@ -35,24 +39,47 @@ def resolve_scale(benchmark: str, scale: float) -> float:
     return scale
 
 
+def resolve_layout(benchmark: str, row_group_mb: int | None, files: int | None) -> dict[str, int]:
+    """Return the layout of the Parquet files, or nothing if the benchmark has only one."""
+    given = {"row_group_mb": row_group_mb, "files": files}
+    given = {name: value for name, value in given.items() if value is not None}
+    if not GENERATORS[benchmark].has_options:
+        if given:
+            message = f"{benchmark} keeps its original files. Ignoring {', '.join(given)}."
+            warnings.warn(message, stacklevel=3)  # Points at the caller of run or generate.
+        return {}
+    if any(value < 1 for value in given.values()):
+        raise ValueError("Row group size and files must be at least 1")
+    return DEFAULT_LAYOUT | given
+
+
 def generate(
-    benchmark: str, scale: float = 1, format: str = "parquet", data: str | Path | None = None
+    benchmark: str,
+    scale: float = 1,
+    format: str = "parquet",
+    data: str | Path | None = None,
+    row_group_mb: int | None = None,
+    files: int | None = None,
 ) -> dict[str, str]:
     """Create the data if it is missing. Return {table: location} for the format.
 
     The tables go to data, a folder or an s3:// or abfss:// URL that gets one folder per table.
-    The default is a folder per benchmark and scale in the murebench home.
+    The default is a folder per benchmark, scale and layout in the murebench home.
+
+    For TPC-H and TPC-DS, row_group_mb is the size of the Parquet row groups before compression
+    (default 128). files is the number of files per table (default 1, small tables can get fewer).
     """
     scale = resolve_scale(benchmark, scale)
+    layout = resolve_layout(benchmark, row_group_mb, files)
     if format not in FORMATS:
         raise ValueError(f"Unknown format {format!r}, choose from {', '.join(FORMATS)}")
-    generator = GENERATORS[benchmark]()
+    create = partial(GENERATORS[benchmark]().create, scale=scale, **layout)
 
     if data is None:
-        root = _default_folder(benchmark, scale, generator)
+        root = _default_folder(benchmark, scale, layout, create)
     else:
         root = _location(data)
-        _fill(root, generator, {"benchmark": benchmark, "scale": scale})
+        _fill(root, create, {"benchmark": benchmark, "scale": scale, **layout})
 
     entries = filesystem(root).ls(root, detail=True)
     folders = [e["name"].rstrip("/") for e in entries if e["type"] == "directory"]
@@ -65,15 +92,18 @@ def generate(
     return tables
 
 
-def _default_folder(benchmark: str, scale: float, generator: DataGenerator) -> str:
+def _default_folder(
+    benchmark: str, scale: float, layout: dict[str, int], create: Callable[[Path], None]
+) -> str:
     """Return the folder in the murebench home. Create it with the data if it is missing."""
-    root = home() / "data" / benchmark / f"sf{scale:g}"
+    name = f"sf{scale:g}" + "".join(f"-{option}-{value}" for option, value in layout.items())
+    root = home() / "data" / benchmark / name
     if not root.exists():
         # Build next to the final directory, so an interrupted run never looks complete.
         building = root.with_name(root.name + ".building")
         shutil.rmtree(building, ignore_errors=True)
         building.mkdir(parents=True)
-        generator.create(building, scale)
+        create(building)
         building.replace(root)
     return str(root)
 
@@ -89,22 +119,22 @@ def _location(data: str | Path) -> str:
     return os.path.abspath(os.path.expanduser(data))
 
 
-def _fill(root: str, generator: DataGenerator, content: dict) -> None:
+def _fill(root: str, create: Callable[[Path], None], content: dict) -> None:
     """Create the data in a place that the user chose. Refuse one that has anything else."""
     files = filesystem(root)
     marker = f"{root}/_murebench.json"
     if files.exists(marker):
         if (found := json.loads(files.cat_file(marker))) != content:
-            raise ValueError(f"{root} already has other data: {found}")
+            raise ValueError(f"{root} already has other data: {found}, not {content}")
         return
     if files.exists(root) and files.ls(root):
         raise ValueError(f"{root} has other files, or data that was not finished")
     if is_url(root):
         with TemporaryDirectory() as folder:
-            generator.create(Path(folder), content["scale"])
+            create(Path(folder))
             files.put(f"{folder}/", f"{root}/", recursive=True)
     else:
         Path(root).mkdir(parents=True, exist_ok=True)
-        generator.create(Path(root), content["scale"])
+        create(Path(root))
     # Written last, so an interrupted run never looks complete.
     files.pipe_file(marker, json.dumps(content).encode())

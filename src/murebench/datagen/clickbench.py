@@ -14,7 +14,7 @@ FILES = 100
 class ClickBenchGenerator(DataGenerator):
     """Downloads the data: about 100 million rows in 100 files."""
 
-    has_scale = False
+    has_options = False
 
     def create(self, root: Path, scale: float) -> None:
         (root / "hits").mkdir()

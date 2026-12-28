@@ -10,7 +10,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from . import queries
-from .datagen import generate, resolve_scale
+from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
 from .engines import ENGINES
 from .results import QueryResult, RunResult, open_folder, save
@@ -26,6 +26,8 @@ def run(
     on_query: Callable[[QueryResult], None] | None = None,
     output: str | Path | None = None,
     data: str | Path | None = None,
+    row_group_mb: int | None = None,
+    files: int | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
@@ -33,7 +35,7 @@ def run(
     results folder in the murebench home.
 
     The tables are read from data, a folder or an s3:// or abfss:// URL, and created there if it is
-    empty. The default is a folder in the murebench home.
+    empty. The default is a folder in the murebench home. See generate for row_group_mb and files.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -43,9 +45,10 @@ def run(
     if iterations < 1:
         raise ValueError("Iterations must be at least 1")
     scale = resolve_scale(benchmark, scale)
+    layout = resolve_layout(benchmark, row_group_mb, files)
     folder = open_folder(output)
 
-    tables = generate(benchmark, scale, format, data)
+    tables = generate(benchmark, scale, format, data, **layout)
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     # All the tables are made together, so any of them will do.
     table_version = format_version(next(iter(tables.values())), format)
@@ -79,6 +82,7 @@ def run(
         runtime_version=engine.runtime_version,
         format_version=table_version,
         reader=reader,
+        **layout,
     )
     save(result, *folder)
     return result
