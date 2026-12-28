@@ -39,6 +39,7 @@ Repository = "https://github.com/muredata/murebench"
 
 [project.optional-dependencies]
 duckdb = ["duckdb>=1.5"]
+chdb = ["chdb>=4.6"]
 polars = ["polars>=2.2", "polars-iceberg>=0.1"]
 # The Delta and Iceberg jars in engines/spark.py are built for this Spark version.
 spark = ["pyspark>=4.1,<4.2"]
@@ -49,7 +50,7 @@ quixote = ["quixote-engine>=0.6"]
 # Older versions of adlfs ignore the host and send OneLake tokens to public Azure. botocore[crt] is
 # for aws login.
 cloud = ["adlfs>=2024.7", "azure-identity>=1.17", "botocore[crt]", "s3fs>=2024.7"]
-all = ["murebench[duckdb,polars,spark,sail,quixote,cloud]"]
+all = ["murebench[duckdb,chdb,polars,spark,sail,quixote,cloud]"]
 dev = ["murebench[all]", "moto[server]", "pytest", "ruff"]
 
 [project.scripts]
