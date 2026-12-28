@@ -2,14 +2,6 @@
 
 Tiny query engine benchmarks.
 
-## Install
-
-```bash
-pip install "murebench[duckdb] @ git+https://github.com/muredata/murebench"
-```
-
-Extras: `duckdb`, `polars`, `spark`, `sail`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas, such as `murebench[duckdb,cloud]`.
-
 ## Benchmarks
 
 murebench supports these benchmarks:
@@ -68,3 +60,24 @@ Supported environment variables:
 
 - **S3**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
 - **Azure**: `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`
+
+## Output
+
+Each run prints the time of every query and saves a JSON file in `~/.murebench/results`. `--output` saves it in another folder, or in an `s3://` or `abfss://` path.
+
+```bash
+murebench run --platform duckdb --benchmark tpch --scale 1 --output ./results
+
+# List the results and compare two of them
+murebench results ./results
+murebench compare ./results/first.json ./results/second.json
+```
+
+## Getting started
+
+```bash
+pip install "murebench[duckdb] @ git+https://github.com/muredata/murebench"
+murebench run --platform duckdb --benchmark tpch --scale 1
+```
+
+The first run creates the data. Extras: `duckdb`, `polars`, `spark`, `sail`, `cloud` (for `s3://` and `abfss://`) or `all`.
