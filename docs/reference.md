@@ -5,7 +5,7 @@
 Extras: `duckdb`, `chdb`, `datafusion`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
 
 ```bash
-pip install "bencha[duckdb,cloud] @ git+https://github.com/muredata/bencha"
+uv tool install "bencha[duckdb,cloud]"
 ```
 
 ## Engines
