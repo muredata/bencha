@@ -76,6 +76,14 @@ bencha run --platform duckdb --benchmark tpch --output ./results
 bencha results ./results
 ```
 
+`--tag` labels a run, for example with the name of a customer. The tags are only inside the JSON file, not in its name. `results` and `compare` take `--tag` to use only those runs. Repeat it to need several tags:
+
+```bash
+bencha run --platform duckdb --benchmark tpch --tag acme --tag no-photon
+bencha results --tag acme
+bencha compare --tag acme --tag no-photon
+```
+
 At scale 1, `run` also checks the answers of the last iteration against a [reference](../src/bencha/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers. `--validation false` skips the check.
 
 At other scales, give `--validation` the id, path or URL of another result, or the start of one, to check against the answers of that run:

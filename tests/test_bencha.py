@@ -188,6 +188,52 @@ def test_compare_needs_two_results_in_a_folder(tmp_path, capsys):
     assert "other.json is not a bencha result" in capsys.readouterr().err
 
 
+def test_tags_are_saved_in_the_result_but_not_in_its_name(tmp_path, monkeypatch):
+    pytest.importorskip("duckdb")
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
+    command = f"run --platform duckdb --benchmark tpch --scale {SCALE} --output {tmp_path}"
+    assert main([*command.split(), "--tag", "acme", "--tag", "no-photon"]) == 0
+    [file] = tmp_path.iterdir()
+    assert load_result(file).tags == ["acme", "no-photon"]
+    assert "acme" not in file.name
+    assert run("duckdb", "tpch", SCALE, output=tmp_path, tags="acme").tags == ["acme"]
+
+
+def test_results_and_compare_filter_by_tag(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("BENCHA_HOME", str(tmp_path))
+    folder = tmp_path / "results"
+    folder.mkdir()
+    runs = [
+        replace(result([1]), id="first", tags=["acme", "small"]),
+        replace(result([2]), id="second", tags=["acme", "small"]),
+        replace(result([3], scale=10), id="large", tags=["acme"]),
+        replace(result([4]), id="untagged"),
+    ]
+    save_runs(folder, *runs)
+    (folder / "other.json").write_text("{}")
+
+    def printed(command, code=0):
+        assert main(command.split()) == code
+        return capsys.readouterr()
+
+    lines = printed("results").out.splitlines()
+    assert [line.split("failed  ")[1] for line in lines] == [
+        "first  acme, small",
+        "second  acme, small",
+        "large  acme",
+        "untagged",
+    ]
+    assert len(printed("results --tag acme").out.splitlines()) == 3
+    assert len(printed("results --tag acme --tag small").out.splitlines()) == 2
+
+    assert "A: first\nB: second\n" in printed("compare --tag small").out
+    some = f"{folder}/a.json {folder}/b.json {folder}/d.json"
+    assert "A: first\nB: second\n" in printed(f"compare --tag acme {some}").out
+    assert "differ in scale: 1, 10. Add another --tag" in printed("compare --tag acme", 2).err
+    assert "but found 0" in printed("compare --tag nobody", 2).err
+    assert "but found 0" in printed("compare", 2).err
+
+
 def test_a_result_from_before_the_versions_still_loads(tmp_path):
     old = asdict(result([1]))
     for name in (
@@ -200,6 +246,7 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "compression",
         "config",
         "validation",
+        "tags",
     ):
         del old[name]
     del old["queries"][0]["digest"]
