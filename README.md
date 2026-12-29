@@ -17,7 +17,7 @@ A tiny benchmarking toolbox for query engines.
 | **Vendor engines** | | | |
 | [Databricks Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [EMR Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [Fabric Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10, 100] | ✓ [sf10] | ✓ |
+| [Fabric Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 
 Notes:
 
