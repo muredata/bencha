@@ -78,7 +78,7 @@ At scale 1, `run` also checks the answers against a [reference](../src/bencha/be
 
 `compare` takes the id, path or URL of two results, or the start of one if only one result matches. It shows:
 
-- the times of each query
+- the times of each query, and which run was faster and by how much
 - the versions and settings that differ
 - the queries that returned different row counts or values
 

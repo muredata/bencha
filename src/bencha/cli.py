@@ -133,7 +133,7 @@ def _compare(args) -> int:
         print(f"different {name}: A {a or 'default'}, B {b or 'default'}")
     if comparison.versions or comparison.config:
         print()
-    print(f"{'query':>5} {'A':>9} {'B':>9} {'B/A':>7}")
+    print(f"{'query':>5} {'A':>9} {'B':>9}   faster")
     for row in comparison.queries:
         note = ""
         if row.same_rows is False:
@@ -152,8 +152,16 @@ def _compare(args) -> int:
 
 def _line(label, a: float | None, b: float | None) -> str:
     cells = [f"{s:>8.3f}s" if s is not None else f"{'failed':>9}" for s in (a, b)]
-    ratio = f"{b / a:>6.2f}x" if a and b is not None else f"{'-':>7}"
-    return f"{label:>5} {cells[0]} {cells[1]} {ratio}"
+    return f"{label:>5} {cells[0]} {cells[1]}   {_faster(a, b)}"
+
+
+def _faster(a: float | None, b: float | None) -> str:
+    if not a or not b:
+        return "-"
+    factor = f"{max(a, b) / min(a, b):.2f}x"
+    if factor == "1.00x":
+        return "same"
+    return f"{'A' if a < b else 'B'} {factor}"
 
 
 def _results(args) -> int:
