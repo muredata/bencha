@@ -51,6 +51,10 @@ bencha results
 bencha compare FIRST_ID SECOND_ID
 bencha compare ~/.bencha/results/*-tpch-sf100-*.json
 
+# Draw the totals as bars for a screenshot, or write Markdown to paste
+bencha compare FIRST_ID SECOND_ID --style bars
+bencha compare FIRST_ID SECOND_ID --style markdown
+
 # Tag the runs for a customer, then compare them all
 bencha run --platform duckdb --benchmark tpch --scale 1 --tag acme
 bencha compare --tag acme

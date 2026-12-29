@@ -169,6 +169,96 @@ def test_compare_shows_many_runs_in_one_table(tmp_path, capsys):
     ]
 
 
+def styled(style, folder, capsys):
+    assert main(["compare", str(folder), "--style", style]) == 0
+    return capsys.readouterr().out.splitlines()
+
+
+def test_compare_draws_bars_from_the_fastest(tmp_path, monkeypatch, capsys):
+    a = result([2, 1, 4, None])
+    b = replace(result([1, 1, 2, 1]), platform="polars", engine_version="2.10")
+    c = replace(result([1, 2, 2, 1]), platform="chdb")
+    c.queries[2].rows = 7
+    save_runs(tmp_path, a, b, c)
+    expected = [
+        "tpch sf1 parquet",
+        "",
+        "polars  ███████████           4.000s  1.00x",
+        "chdb    ██████████████        5.000s  1.25x  1 different",
+        "duckdb  ████████████████████  7.000s  1.75x  1 failed",
+        "",
+        "different answers in queries: 3",
+        "The total covers the 3 queries that every run finished.",
+        "Some values were not compared, because an older result doesn't have them.",
+    ]
+    assert styled("bars", tmp_path, capsys) == expected
+
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setenv("WT_SESSION", "1")
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    orange = [line for line in styled("bars", tmp_path, capsys) if "\033" in line]
+    assert orange == [f"polars  \033[38;5;202m{'█' * 11}{' ' * 9}\033[0m  4.000s  1.00x"]
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert styled("bars", tmp_path, capsys) == expected
+
+
+def test_compare_draws_bars_without_a_common_query(tmp_path, capsys):
+    save_runs(tmp_path, result([None]), replace(result([1]), platform="polars"))
+    lines = styled("bars", tmp_path, capsys)
+    assert lines[2].split() == ["duckdb", "0.000s", "-", "1", "failed"]
+    assert lines[3].split() == ["polars", "0.000s", "-"]
+
+
+def test_compare_draws_bars_where_the_encoding_has_no_blocks(tmp_path):
+    save_runs(tmp_path, result([1]), replace(result([2]), platform="polars"))
+    command = [sys.executable, "-m", "bencha.cli", "compare", tmp_path, "--style", "bars"]
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    output = subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout
+    assert f"polars  {'#' * 20}  2.000s  2.00x" in output
+
+
+def test_compare_writes_markdown(tmp_path, capsys):
+    a = result([2, 1, None])
+    b = replace(result([1, 1, 1]), platform="polars", engine_version="2.10")
+    a.config = {"threads": "4"}
+    for one, digests in ((a, "xxx"), (b, "yxx")):
+        for query, value in zip(one.queries, digests, strict=True):
+            query.digest = value
+    save_runs(tmp_path, a, b)
+    assert styled("markdown", tmp_path, capsys) == [
+        "**tpch sf1 parquet**",
+        "",
+        "| query | duckdb 1 | polars 2.10 |  |",
+        "| ---: | ---: | ---: | --- |",
+        "| 1 | 2.000s | **1.000s** | different values |",
+        "| 2 | **1.000s** | **1.000s** |  |",
+        "| 3 | failed | 1.000s |  |",
+        "| total | 3.000s | **2.000s** |  |",
+        "|  | 1.50x | 1.00x |  |",
+        "",
+        "- different threads: 4 (duckdb 1), default (polars 2.10)",
+        "",
+        "The total covers the 2 queries that both runs finished.",
+        "Different values can be fine: engines round halves and pick tied rows differently.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("changes", "labels"),
+    [
+        ({"platform": "polars"}, ["duckdb", "polars"]),
+        ({"engine_version": "2"}, ["duckdb 1", "duckdb 2"]),
+        ({"format": "delta"}, ["duckdb parquet", "duckdb delta"]),
+        ({"id": "other"}, ["id", "other"]),
+    ],
+)
+def test_compare_names_the_bars_by_what_differs(tmp_path, capsys, changes, labels):
+    save_runs(tmp_path, result([1]), replace(result([2]), **changes))
+    bars = styled("bars", tmp_path, capsys)[2:4]
+    assert [bar.split("  ")[0] for bar in bars] == labels
+
+
 def test_compare_only_tells_the_versions_of_runs_that_share_an_engine():
     old = result([1])
     other = replace(old, platform="polars", engine_version="3")
