@@ -60,12 +60,12 @@ def result(seconds, scale=1):
 def test_compare_totals_only_cover_queries_both_runs_finished():
     comparison = compare(result([1, 2, 3]), result([2, None, 6]))
     assert comparison.compared == 2
-    assert (comparison.first_total, comparison.second_total) == (4, 8)
-    assert comparison.queries[1].second is None
+    assert comparison.totals == [4, 8]
+    assert comparison.queries[1].seconds == [2, None]
 
 
 def test_compare_when_nothing_finished_in_both():
-    assert compare(result([None]), result([1])).first_total == 0
+    assert compare(result([None]), result([1])).totals == [0, 0]
 
 
 def test_compare_refuses_different_scales():
@@ -76,13 +76,16 @@ def test_compare_refuses_different_scales():
 def test_compare_tells_the_versions_that_differ():
     old = result([1])
     new = replace(old, engine_version="2", format="delta", format_version="1", reader="lib 1")
-    assert compare(old, old).versions == {}
-    assert compare(old, new).versions == {"engine_version": ("1", "2")}
+    assert compare(old, old).version_runs == {}
+    assert compare(old, new).version_runs == {"engine_version": {0: "1", 1: "2"}}
     other = replace(new, format_version="2", reader=None)
-    assert compare(new, other).versions == {"format_version": ("1", "2"), "reader": ("lib 1", None)}
+    assert compare(new, other).version_runs == {
+        "format_version": {0: "1", 1: "2"},
+        "reader": {0: "lib 1", 1: None},
+    }
     other = replace(new, platform="polars", engine_version="3", reader="other 1")
-    assert compare(new, other).versions == {}
-    assert compare(old, replace(old, files=4)).versions == {"files": (None, 4)}
+    assert compare(new, other).version_runs == {}
+    assert compare(old, replace(old, files=4)).version_runs == {"files": {0: None, 1: 4}}
 
 
 def test_the_digest_ignores_types_rounding_and_row_order():
