@@ -40,7 +40,9 @@ def _parser() -> argparse.ArgumentParser:
     runs = commands.add_parser("run", parents=[data], help="run a benchmark")
     runs.add_argument("--platform", required=True, choices=ENGINES)
     runs.add_argument("--queries", type=_numbers, help="for example 1,3,6 (default all)")
-    runs.add_argument("--iterations", type=int, default=3, help="runs per query (default 3)")
+    runs.add_argument(
+        "--iterations", type=int, default=3, help="runs per query, the median counts (default 3)"
+    )
     runs.add_argument("--output", help="folder or URL for the result, such as s3://bucket/results")
     runs.add_argument(
         "--config",
@@ -92,11 +94,19 @@ def _run(args) -> int:
         compression=args.compression,
         config=parse_config(args.config),
     )
-    print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed")
+    print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed{_repeats(result)}")
     print(_answers(result))
     saved = f"{args.output.rstrip('/')}/{result.id}.json" if args.output else result.id
     print(f"saved {saved}")
     return 1 if result.failed else 0
+
+
+def _repeats(result: RunResult) -> str:
+    if result.iterations == 1:
+        return ""
+    # Like the total, without the failed queries.
+    seconds = sum(sum(q.times) for q in result.queries if q.error is None)
+    return f"  (median of {result.iterations} runs, {seconds:.1f}s in all)"
 
 
 def _answers(result: RunResult) -> str:

@@ -67,6 +67,8 @@ bencha.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
 
 ## Results
 
+Each query runs 3 times, and its time is the median. The total adds up those medians, so the run itself takes about three times as long. `--iterations` changes the number of runs, such as `--iterations 1` for a quick check.
+
 Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It goes to `~/.bencha/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
 
 ```bash
