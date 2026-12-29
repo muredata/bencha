@@ -26,12 +26,13 @@ jobs:
           - { name: spark, tests: spark and not s3, workers: 0 }
           - { name: spark-s3, tests: spark and s3, workers: 0 }
           - { name: tpcds, tests: not spark and tpcds, workers: auto }
-          - { name: other, tests: not spark and not tpcds, workers: auto }
+          - { name: s3, tests: not spark and not tpcds and s3, workers: auto }
+          - { name: other, tests: not spark and not tpcds and not s3, workers: auto }
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          enable-cache: false # Downloading the wheels is as fast.
+          enable-cache: true # Building the wheel of PySpark is slow.
       - name: Cache the Spark jars
         if: startsWith(matrix.name, 'spark')
         uses: actions/cache@v6
@@ -39,4 +40,6 @@ jobs:
           path: ~/.ivy2*
           key: ${{ matrix.name }}-${{ hashFiles('src/bencha/engines/spark.py', 'src/bencha/spark_storage.py') }}
       - run: uv sync --extra dev
-      - run: uv run --no-sync pytest -n ${{ matrix.workers }} -k "${{ matrix.tests }}" -rs --durations=10
+      - name: Run the tests
+        # Spark 4.1 does not run on Java 25, the default of the runner.
+        run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --no-sync pytest -n ${{ matrix.workers }} -k "${{ matrix.tests }}" -rs --durations=10
