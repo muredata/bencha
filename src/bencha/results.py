@@ -89,6 +89,12 @@ def load_result(name: str | Path) -> RunResult:
         raise ValueError(f"{name} is not a bencha result") from error
 
 
+def is_folder(name: str) -> bool:
+    path = resolve(name)
+    # A result never needs the question, which is a request to the storage for a URL.
+    return not path.endswith(".json") and filesystem(path).isdir(path)
+
+
 def saved_results(output: str | Path | None = None) -> list[str]:
     """Return the paths or URLs of the saved results, oldest first."""
     folder = resolve(output or _default())

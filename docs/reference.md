@@ -78,11 +78,37 @@ bencha results ./results
 
 At scale 1, `run` also checks the answers against a [reference](../src/bencha/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers.
 
-`compare` takes the id, path or URL of two results, or the start of one if only one result matches. It shows:
+`compare` takes the id, path or URL of two or more results of the same benchmark and scale, or the start of one if only one result matches. It also takes a folder, `s3://` and `abfss://` included, and compares every result in it:
+
+```bash
+bencha compare FIRST_ID SECOND_ID
+bencha compare ~/.bencha/results/*-tpch-sf100-*.json
+bencha compare ./results/tpch_sf100/
+```
+
+It shows:
 
 - the times of each query, and which run was faster and by how much
 - the versions and settings that differ
 - the queries that returned different row counts or values
+
+With three or more results, each one is a column:
+
+```
+A  duckdb      1.5.0    tpch sf100 parquet
+B  polars      2.2.0    tpch sf100 parquet
+C  datafusion  56.0.0   tpch sf100 parquet
+
+query         A         B         C   fastest
+    1    2.100s    3.400s    8.900s   A
+    2    0.800s    0.600s    2.700s   B        different values: C
+total    2.900s    4.000s   11.600s   A
+          1.00x     1.38x     4.00x
+```
+
+- `fastest` names several runs if they tie, and none if the query failed in any run.
+- The last row is how many times slower each total is than the best.
+- After a query, the note names the runs whose row count or values are unlike most of the others.
 
 ## Credentials
 

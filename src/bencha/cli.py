@@ -1,12 +1,15 @@
 import argparse
 import sys
+from collections import defaultdict
+from itertools import islice
+from string import ascii_uppercase
 
 from .benchmarks import BENCHMARKS
-from .comparison import compare
+from .comparison import QueryComparison, compare
 from .config import parse_config
 from .datagen import COMPRESSIONS, FORMATS, generate
 from .engines import ENGINES
-from .results import QueryResult, RunResult, load_result, saved_results
+from .results import QueryResult, RunResult, is_folder, load_result, saved_results
 from .runner import run
 
 
@@ -55,9 +58,12 @@ def _parser() -> argparse.ArgumentParser:
     make = commands.add_parser("generate", parents=[data], help="create the data only")
     make.set_defaults(command=_generate)
 
-    comparing = commands.add_parser("compare", help="compare two results")
-    comparing.add_argument("first", help="result id, path or URL, or the start of one")
-    comparing.add_argument("second")
+    comparing = commands.add_parser("compare", help="compare two or more results")
+    comparing.add_argument(
+        "results",
+        nargs="+",
+        help="result id, path or URL, the start of one, or a folder of results",
+    )
     comparing.set_defaults(command=_compare)
 
     results = commands.add_parser("results", help="list saved results")
@@ -134,25 +140,36 @@ def _generate(args) -> int:
 
 
 def _compare(args) -> int:
-    first, second = load_result(args.first), load_result(args.second)
-    comparison = compare(first, second)
-    print(f"A: {first.id}\nB: {second.id}\n")
-    for name, (a, b) in comparison.versions.items():
-        print(f"different {name.replace('_', ' ')}: A {a or 'unknown'}, B {b or 'unknown'}")
-    for name, (a, b) in comparison.config.items():
-        print(f"different {name}: A {a or 'default'}, B {b or 'default'}")
-    if comparison.versions or comparison.config:
+    paths = []
+    for name in args.results:
+        paths += saved_results(name) if is_folder(name) else [name]
+    runs = [load_result(path) for path in paths]
+    if len(runs) < 2:
+        raise ValueError(f"compare needs two or more results, but found {len(runs)}")
+    comparison = compare(*runs)
+    two = len(runs) == 2
+    names = _names(len(runs))
+    print(f"A: {runs[0].id}\nB: {runs[1].id}\n" if two else f"{_legend(names, runs)}\n")
+    for name, values in comparison.version_runs.items():
+        print(f"different {name.replace('_', ' ')}: {_by_value(names, values, 'unknown')}")
+    for name, values in comparison.config_runs.items():
+        print(f"different {name}: {_by_value(names, values, 'default')}")
+    if comparison.version_runs or comparison.config_runs:
         print()
-    print(f"{'query':>5} {'A':>9} {'B':>9}   faster")
+
+    winner = _faster if two else _fastest
+    print(_line("query", [f"{n:>9}" for n in names], "faster" if two else "fastest"))
     for row in comparison.queries:
-        note = ""
-        if row.same_rows is False:
-            note = "  different row counts"
-        elif row.same_values is False:
-            note = "  different values"
-        print(_line(row.query, row.first, row.second) + note)
-    print(_line("total", comparison.first_total, comparison.second_total))
-    print(f"\nThe total covers the {comparison.compared} queries that both runs finished.")
+        note = _note(row, names)
+        won = winner(row.seconds, names)
+        print(_line(row.query, _times(row.seconds), f"{won:<{0 if two else 7}}  {note}".rstrip()))
+    totals = comparison.totals
+    print(_line("total", _times(totals), winner(totals, names)))
+    if not two and min(totals):
+        print(_line("", [f"{total / min(totals):>8.2f}x" for total in totals]))
+
+    every = "both runs" if two else "every run"
+    print(f"\nThe total covers the {comparison.compared} queries that {every} finished.")
     if any(row.same_values is False for row in comparison.queries):
         print("Different values can be fine: engines round halves and pick tied rows differently.")
     if any(row.same_rows and row.same_values is None for row in comparison.queries):
@@ -160,18 +177,66 @@ def _compare(args) -> int:
     return 0
 
 
-def _line(label, a: float | None, b: float | None) -> str:
-    cells = [f"{s:>8.3f}s" if s is not None else f"{'failed':>9}" for s in (a, b)]
-    return f"{label:>5} {cells[0]} {cells[1]}   {_faster(a, b)}"
+def _names(count: int) -> list[str]:
+    """Name the runs like the columns of a spreadsheet: A to Z, then AA, AB and so on."""
+    pairs = (a + b for a in ["", *ascii_uppercase] for b in ascii_uppercase)
+    return list(islice(pairs, count))
 
 
-def _faster(a: float | None, b: float | None) -> str:
-    if not a or not b:
+def _legend(names: list[str], runs: list[RunResult]) -> str:
+    platform = max(len(run.platform) for run in runs)
+    version = max(len(run.engine_version) for run in runs)
+    lines = [
+        f"{run.platform:<{platform}}  {run.engine_version:<{version}}"
+        f"   {run.benchmark} sf{run.scale:g} {run.format}"
+        for run in runs
+    ]
+    if len(set(lines)) < len(lines):  # Only the id tells those runs apart.
+        lines = [f"{line}   {run.id}" for line, run in zip(lines, runs, strict=True)]
+    return "\n".join(
+        f"{name:<{len(names[-1])}}  {line}" for name, line in zip(names, lines, strict=True)
+    )
+
+
+def _by_value(names: list[str], values: dict[int, object], missing: str) -> str:
+    runs = defaultdict(list)
+    for i, value in values.items():
+        runs[value].append(names[i])
+    return ", ".join(f"{' '.join(found)} {value or missing}" for value, found in runs.items())
+
+
+def _note(row: QueryComparison, names: list[str]) -> str:
+    if len(names) == 2:
+        if row.same_rows is False:
+            return "different row counts"
+        return "different values" if row.same_values is False else ""
+    notes = {"different row counts": row.other_rows, "different values": row.other_values}
+    return ", ".join(
+        f"{t}: {' '.join(names[i] for i in runs)}" for t, runs in notes.items() if runs
+    )
+
+
+def _line(label, cells: list[str], end: str = "") -> str:
+    return f"{label:>5} {' '.join(cells)}   {end}".rstrip()
+
+
+def _times(seconds: list[float | None]) -> list[str]:
+    return [f"{s:>8.3f}s" if s is not None else f"{'failed':>9}" for s in seconds]
+
+
+def _faster(seconds: list[float | None], names: list[str]) -> str:
+    fastest = _fastest(seconds, names)
+    if fastest == "-":
         return "-"
-    factor = f"{max(a, b) / min(a, b):.2f}x"
-    if factor == "1.00x":
-        return "same"
-    return f"{'A' if a < b else 'B'} {factor}"
+    return "same" if " " in fastest else f"{fastest} {max(seconds) / min(seconds):.2f}x"
+
+
+def _fastest(seconds: list[float | None], names: list[str]) -> str:
+    """Name the fastest run, or all that are as fast to two decimals of the factor."""
+    if not all(seconds):
+        return "-"
+    best = min(seconds)
+    return " ".join(n for n, s in zip(names, seconds, strict=True) if f"{s / best:.2f}" == "1.00")
 
 
 def _results(args) -> int:
