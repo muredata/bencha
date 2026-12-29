@@ -10,7 +10,7 @@ A tiny benchmarking toolbox for query engines.
 | [`chdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/chdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`datafusion`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`duckdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [`polars`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [`polars`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [`quixote`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`sail`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [`spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
