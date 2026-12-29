@@ -128,6 +128,28 @@ total    2.900s    4.000s   11.600s   A
 - The last row is how many times slower each total is than the best.
 - After a query, the note names the runs whose row count or values are unlike most of the others.
 
+`--style` changes how it looks:
+
+- `table`: the default, above.
+- `bars`: only the totals, the fastest first and in orange. It fits in a screenshot.
+- `markdown`: the whole table, to paste in a pull request or a post.
+
+```bash
+bencha compare ./results/ --style bars
+```
+
+```
+tpch sf0.1 parquet
+
+polars      █████████████         0.493s  1.00x
+duckdb      ████████████████      0.607s  1.23x
+datafusion  ████████████████████  0.743s  1.51x
+
+The total covers the 22 queries that every run finished.
+```
+
+A run with failed queries, or with answers unlike most of the others, says how many after its bar. Without a terminal, or with `NO_COLOR` set, there is no color.
+
 ## Credentials
 
 For `s3://` and `abfss://`, Bencha uses `aws configure`, `aws login`, `az login`, the managed identity of an Azure VM or environment variables:
