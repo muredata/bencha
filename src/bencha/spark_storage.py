@@ -1,4 +1,4 @@
-"""Cloud storage for the Spark that bencha starts, which comes without Hadoop's connectors."""
+"""Cloud storage for the Spark that Bencha starts, which comes without Hadoop's connectors."""
 
 import json
 import secrets

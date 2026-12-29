@@ -120,7 +120,7 @@ total    2.900s    4.000s   11.600s   A
 
 ## Credentials
 
-For `s3://` and `abfss://`, bencha uses `aws configure`, `aws login`, `az login`, the managed identity of an Azure VM or environment variables:
+For `s3://` and `abfss://`, Bencha uses `aws configure`, `aws login`, `az login`, the managed identity of an Azure VM or environment variables:
 
 - **S3**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
 - **Azure**: `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`

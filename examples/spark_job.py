@@ -1,4 +1,4 @@
-"""Runs bencha as a Spark job. It takes the same arguments as the bencha command.
+"""Runs Bencha as a Spark job. It takes the same arguments as the bencha command.
 
 Fabric: create an environment with the Spark pool to use, add this library as YAML and publish it:
 
@@ -23,7 +23,7 @@ Databricks: create a job with a Python script task on a cluster:
                          "--data", "/Volumes/main/bench/tpch_sf1",
                          "--output", "/Volumes/main/bench/results"]
 
-EMR: put bencha and its dependencies in an archive, for the Python and processor of the job:
+EMR: put Bencha and its dependencies in an archive, for the Python and processor of the job:
 
     pip install --target deps --platform manylinux_2_28_aarch64 --python-version 3.11 \\
         --only-binary :all: s3fs bencha-*.whl

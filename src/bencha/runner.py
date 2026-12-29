@@ -38,10 +38,10 @@ def run(
     """Run a benchmark, save the result as JSON and return it.
 
     The JSON goes to output, a folder or a URL such as s3://bucket/results. The default is the
-    results folder in the bencha home.
+    results folder in the Bencha home.
 
     The tables are read from data, a folder or an s3:// or abfss:// URL, and created there if it is
-    empty. The default is a folder in the bencha home. See generate for row_group_mb, files
+    empty. The default is a folder in the Bencha home. See generate for row_group_mb, files
     and compression.
 
     The config has settings of the engine by name, such as {"threads": 4} for DuckDB. It can also be

@@ -185,7 +185,7 @@ def test_compare_needs_two_results_in_a_folder(tmp_path, capsys):
     assert "two or more results, but found 1" in capsys.readouterr().err
     (tmp_path / "other.json").write_text("{}")
     assert main(["compare", str(tmp_path)]) == 2
-    assert "other.json is not a bencha result" in capsys.readouterr().err
+    assert "other.json is not a Bencha result" in capsys.readouterr().err
 
 
 def test_a_result_from_before_the_versions_still_loads(tmp_path):
@@ -734,7 +734,7 @@ def test_output_chooses_where_the_result_goes(tmp_path, monkeypatch, capsys):
     assert main(["results", output]) == 0
     printed = capsys.readouterr()
     assert printed.out.endswith(f"{saved}\n")
-    assert "other.json is not a bencha result" in printed.err
+    assert "other.json is not a Bencha result" in printed.err
 
 
 def test_a_bad_output_fails_before_the_run(tmp_path, monkeypatch, capsys):
@@ -1075,7 +1075,7 @@ def test_spark_gets_the_keys_for_storage_paths(platform_session, monkeypatch):
 
 @pytest.fixture
 def local_session(platform_session, monkeypatch):
-    """A session that bencha starts itself, instead of finding it on the platform."""
+    """A session that Bencha starts itself, instead of finding it on the platform."""
     monkeypatch.setattr("pyspark.sql.SparkSession.getActiveSession", lambda: None)
     monkeypatch.setattr(ENGINES["spark"], "start", lambda self: platform_session)
     return platform_session
