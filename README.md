@@ -15,7 +15,7 @@ A tiny benchmarking toolbox for query engines.
 | [Sail](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10, 100] | ✓ [sf10] | ✓ |
 | **Vendor engines** | | | |
-| [Databricks Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10, 100] | ✓ [sf10] | ✓ |
+| [Databricks Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [EMR Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [Fabric Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
