@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
@@ -523,6 +524,7 @@ def test_quixote_only_reads_local_parquet():
     engine.close()
 
 
+@pytest.mark.java
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
 @pytest.mark.parametrize("format", FORMATS)
 def test_run_spark(format):
@@ -533,6 +535,7 @@ def test_run_spark(format):
     assert outcome.reader == readers[format]
 
 
+@pytest.mark.java
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
 def test_spark_config():
     sql = pytest.importorskip("pyspark.sql")
@@ -563,6 +566,7 @@ def test_spark_memory_follows_the_machine(monkeypatch, machine, memory):
     assert _default_memory() == memory
 
 
+@pytest.mark.java
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
 def test_a_spark_crash_keeps_the_finished_queries(tmp_path):
     pytest.importorskip("pyspark")
@@ -976,8 +980,8 @@ def test_the_steps_write_the_same_files_as_one_run(tmp_path, benchmark):
     (tmp_path / "whole").mkdir()
     (tmp_path / "steps").mkdir()
     generator.create(tmp_path / "whole", SCALE, **layout)
-    for step in generator.steps(SCALE, **layout):
-        step(tmp_path / "steps")
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(lambda step: step(tmp_path / "steps"), generator.steps(SCALE, **layout)))
     whole, steps = (
         {f.relative_to(tmp_path / name): f.read_bytes() for f in (tmp_path / name).rglob("*.*")}
         for name in ("whole", "steps")
@@ -985,6 +989,7 @@ def test_the_steps_write_the_same_files_as_one_run(tmp_path, benchmark):
     assert whole == steps
 
 
+@pytest.mark.java
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
 @pytest.mark.parametrize("format", FORMATS)
 def test_spark_reads_s3(bucket, monkeypatch, format):

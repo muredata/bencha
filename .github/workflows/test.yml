@@ -1,0 +1,45 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fast:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [tpcds, s3 and not tpcds, not s3 and not tpcds]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      # The client is all that the tests without Java need. PySpark takes 20 seconds to build.
+      - run: |
+          uv venv
+          uv pip install --excludes <(echo pyspark) -e ".[dev]" "pyspark-client>=4.1,<4.2" py4j
+      - run: uv run --no-sync pytest -n auto -m "not java" -k "${{ matrix.tests }}" -rs --durations=5
+
+  full:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      # Spark 4.1 does not run on Java 25, the default of the runner.
+      - run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --extra dev pytest -rs --durations=10
