@@ -16,6 +16,11 @@ from urllib.parse import urlsplit
 if TYPE_CHECKING:
     from fsspec import AbstractFileSystem
 
+NO_PYICEBERG = (
+    "s3://, abfss:// and Iceberg need PyIceberg, which Bencha doesn't install on Python 3.15. "
+    "Use Python 3.14 or earlier"
+)
+
 
 def home() -> Path:
     """Where data and results live. Set BENCHA_HOME to move it."""
@@ -51,7 +56,10 @@ def filesystem(location: str) -> "AbstractFileSystem":
 
         return LocalFileSystem(auto_mkdir=True)
     # Only for URLs, because PyIceberg takes long to load.
-    from pyiceberg.io.fsspec import FsspecFileIO
+    try:
+        from pyiceberg.io.fsspec import FsspecFileIO
+    except ImportError as error:
+        raise ValueError(NO_PYICEBERG) from error
 
     try:
         files = FsspecFileIO(iceberg_options(location)).get_fs(urlsplit(location).scheme)

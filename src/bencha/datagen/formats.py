@@ -6,7 +6,7 @@ and not from the data.
 
 import json
 
-from ..storage import aws_login, filesystem, iceberg_options, is_url, options
+from ..storage import NO_PYICEBERG, aws_login, filesystem, iceberg_options, is_url, options
 
 FORMATS = ("parquet", "delta", "iceberg")
 
@@ -41,7 +41,11 @@ def format_version(location: str, format: str) -> str | None:
 
 def add_iceberg(root: str, tables: dict[str, str]) -> dict[str, str]:
     import pyarrow.parquet as pq
-    from pyiceberg.catalog.sql import SqlCatalog
+
+    try:
+        from pyiceberg.catalog.sql import SqlCatalog
+    except ImportError as error:
+        raise ValueError(NO_PYICEBERG) from error
 
     files = filesystem(root)
     # Maps each table to its current metadata file. Written last, once every table is ready.

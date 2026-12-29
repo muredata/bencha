@@ -61,7 +61,7 @@ See the [docs](https://github.com/muredata/bencha/blob/main/docs/reference.md) (
 ## Getting started
 
 ```bash
-uv tool install "bencha[duckdb]"
+uv tool install bencha
 bencha run --platform duckdb --benchmark tpch --scale 1
 ```
 
