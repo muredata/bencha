@@ -2,11 +2,13 @@
 
 ## Install
 
-Extras: `duckdb`, `chdb`, `datafusion`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
+DuckDB is included. Extras for the rest: `chdb`, `datafusion`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
 
 ```bash
-uv tool install "bencha[duckdb,cloud]"
+uv tool install "bencha[polars,cloud]"
 ```
+
+`s3://`, `abfss://` and Iceberg need Python 3.14 or earlier, because PyIceberg has no package for 3.15 yet. For them, add `--python 3.14` to the command.
 
 ## Engines
 

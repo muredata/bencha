@@ -34,10 +34,12 @@ from bencha import (
 from bencha.cli import main
 from bencha.config import hide_secrets, load_config, parse_config
 from bencha.datagen import GENERATE, GENERATORS, UPLOADS, DataGenerator, clickbench
+from bencha.datagen.formats import add_iceberg
 from bencha.digest import digest
 from bencha.engines import Engine
 from bencha.engines.spark import _default_memory
 from bencha.results import saved_results
+from bencha.storage import filesystem
 
 SCALE = 0.01
 
@@ -1218,3 +1220,12 @@ def test_a_different_answer_is_reported(monkeypatch, capsys):
     printed = capsys.readouterr().out
     assert "4 rows  different from the reference\n" in printed
     assert "0 of 1 answers match the reference, 1 can't be checked\n" in printed
+
+
+def test_without_pyiceberg(monkeypatch, tmp_path):
+    for module in ("pyiceberg.io.fsspec", "pyiceberg.catalog.sql"):
+        monkeypatch.setitem(sys.modules, module, None)
+    with pytest.raises(ValueError, match="Python 3.14 or earlier"):
+        filesystem("s3://bucket/data")
+    with pytest.raises(ValueError, match="Python 3.14 or earlier"):
+        add_iceberg(str(tmp_path), {})

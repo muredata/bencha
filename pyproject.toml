@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bencha"
-version = "0.0.1"
+version = "0.0.2"
 description = "A benchmarking toolbox for query engines."
 readme = "README.md"
 authors = [
@@ -27,9 +27,13 @@ requires-python = ">=3.11"
 dependencies = [
     "fsspec>=2023.10",
     "deltalake>=1.7",
+    # One engine, so that a plain install can run a benchmark.
+    "duckdb>=1.5",
     # Fabric notebooks ship pyarrow 17. Upgrading it in a running session breaks the import.
     "pyarrow>=17",
-    "pyiceberg[sql-sqlite]>=0.12",
+    # It has no wheels for 3.15 yet, and building it needs a compiler. An upper limit in
+    # requires-python doesn't help, because uv tool install ignores it.
+    "pyiceberg[sql-sqlite]>=0.12; python_version < '3.15'",
     "sqlglot>=30",
     "tpcgen-cli>=4.0,<5",
 ]
@@ -38,7 +42,7 @@ dependencies = [
 Repository = "https://github.com/muredata/bencha"
 
 [project.optional-dependencies]
-duckdb = ["duckdb>=1.5"]
+duckdb = []  # Always installed. The extra stays for the commands that name it.
 chdb = ["chdb>=4.6"]
 datafusion = ["datafusion>=56"]
 polars = ["polars>=2.2", "polars-iceberg>=0.1"]
@@ -51,7 +55,7 @@ quixote = ["quixote-engine>=0.6"]
 # Older versions of adlfs ignore the host and send OneLake tokens to public Azure. botocore[crt] is
 # for aws login.
 cloud = ["adlfs>=2024.7", "azure-identity>=1.17", "botocore[crt]", "s3fs>=2024.7"]
-all = ["bencha[duckdb,chdb,datafusion,polars,spark,sail,quixote,cloud]"]
+all = ["bencha[chdb,datafusion,polars,spark,sail,quixote,cloud]"]
 dev = ["bencha[all]", "moto[server]", "pytest", "pytest-xdist", "ruff"]
 
 [project.scripts]
