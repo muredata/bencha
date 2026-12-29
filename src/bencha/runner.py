@@ -10,7 +10,7 @@ from statistics import median
 from time import perf_counter
 from uuid import uuid4
 
-from . import queries, reference
+from . import reference
 from .config import hide_secrets, load_config
 from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
@@ -49,6 +49,12 @@ def run(
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
     """
+    # These take long to load, and the other commands don't need them. Some engines load PyArrow in
+    # their first query, so load it here to keep it out of the times.
+    import pyarrow  # noqa: F401
+
+    from . import queries
+
     if platform not in ENGINES:
         raise ValueError(f"Unknown platform {platform!r}, choose from {', '.join(ENGINES)}")
     if iterations < 1:

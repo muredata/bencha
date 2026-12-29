@@ -6,8 +6,6 @@ and not from the data.
 
 import json
 
-import pyarrow.parquet as pq
-
 from ..storage import aws_login, filesystem, iceberg_options, is_url, options
 
 FORMATS = ("parquet", "delta", "iceberg")
@@ -42,6 +40,7 @@ def format_version(location: str, format: str) -> str | None:
 
 
 def add_iceberg(root: str, tables: dict[str, str]) -> dict[str, str]:
+    import pyarrow.parquet as pq
     from pyiceberg.catalog.sql import SqlCatalog
 
     files = filesystem(root)
