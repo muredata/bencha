@@ -10,10 +10,11 @@ import os
 import time
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from fsspec import AbstractFileSystem
-from pyiceberg.io.fsspec import FsspecFileIO
+if TYPE_CHECKING:
+    from fsspec import AbstractFileSystem
 
 
 def home() -> Path:
@@ -44,10 +45,16 @@ def resolve(location: str | Path) -> str:
     return path
 
 
-def filesystem(location: str) -> AbstractFileSystem:
-    scheme = urlsplit(location).scheme if is_url(location) else "file"
+def filesystem(location: str) -> "AbstractFileSystem":
+    if not is_url(location):
+        from fsspec.implementations.local import LocalFileSystem
+
+        return LocalFileSystem(auto_mkdir=True)
+    # Only for URLs, because PyIceberg takes long to load.
+    from pyiceberg.io.fsspec import FsspecFileIO
+
     try:
-        files = FsspecFileIO(iceberg_options(location)).get_fs(scheme)
+        files = FsspecFileIO(iceberg_options(location)).get_fs(urlsplit(location).scheme)
     except ImportError as error:
         raise ValueError(f'{error}. Try: pip install "bencha[cloud]"') from error
     # fsspec would reuse this one with its credentials, even if the environment changes.

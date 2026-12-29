@@ -605,6 +605,16 @@ def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):
     assert "1 failed" in capsys.readouterr().out
 
 
+def test_the_command_starts_without_the_slow_libraries():
+    script = """
+import sys
+import bencha.cli
+slow = {"fsspec", "pyarrow", "pyiceberg", "sqlglot"}
+sys.exit(", ".join(slow & sys.modules.keys()))
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)
+
+
 def test_cli_reports_bad_input_without_a_traceback(capsys):
     assert main(["compare", "missing", "missing"]) == 2
     assert "0 results match 'missing'" in capsys.readouterr().err

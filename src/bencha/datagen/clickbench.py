@@ -3,9 +3,6 @@ import sys
 import urllib.request
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
-
 from ..storage import home
 from .base import DataGenerator
 
@@ -42,6 +39,9 @@ def download(url: str, target: Path) -> Path:
 
 def _add_types(source: Path, target: Path) -> None:
     """Upstream stores dates and times as integers and text as bytes. Write the real types."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
     file = pq.ParquetFile(source)
     writer = None
     for group in range(file.num_row_groups):
