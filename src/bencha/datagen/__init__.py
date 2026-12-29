@@ -1,12 +1,16 @@
 """Benchmark data. To add a benchmark, subclass DataGenerator and list it here."""
 
 import json
+import os
 import shutil
+import sys
 import warnings
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Semaphore
 
 from ..storage import filesystem, home, is_url, resolve
 from .base import DataGenerator
@@ -21,7 +25,10 @@ GENERATORS: dict[str, type[DataGenerator]] = {
 }
 
 DEFAULT_LAYOUT = {"row_group_mb": 128, "files": "auto", "compression": "snappy"}
-S3_UPLOADS = 12  # files at a time, about 1.5 GB of memory. The default of fsspec is 128.
+# At a time, when the data goes to cloud storage. Both take memory: s3fs reads whole files, and
+# tpcgen-cli needs about 0.5 GB for each.
+GENERATE = min(16, os.cpu_count() or 1)
+UPLOADS = 12
 
 
 def resolve_scale(benchmark: str, scale: float) -> float:
@@ -84,13 +91,15 @@ def generate(
     layout = resolve_layout(benchmark, row_group_mb, files, compression)
     if format not in FORMATS:
         raise ValueError(f"Unknown format {format!r}, choose from {', '.join(FORMATS)}")
-    create = partial(GENERATORS[benchmark]().create, scale=scale, **layout)
+    generator = GENERATORS[benchmark]()
+    create = partial(generator.create, scale=scale, **layout)
 
     if data is None:
         root = _default_folder(benchmark, scale, layout, create)
     else:
         root = resolve(data)
-        _fill(root, create, {"benchmark": benchmark, "scale": scale, **layout})
+        steps = generator.steps(scale, **layout)
+        _fill(root, create, steps, {"benchmark": benchmark, "scale": scale, **layout})
 
     entries = filesystem(root).ls(root, detail=True)
     folders = [e["name"].rstrip("/") for e in entries if e["type"] == "directory"]
@@ -119,7 +128,12 @@ def _default_folder(
     return str(root)
 
 
-def _fill(root: str, create: Callable[[Path], None], content: dict) -> None:
+def _fill(
+    root: str,
+    create: Callable[[Path], None],
+    steps: list[Callable[[Path], None]],
+    content: dict,
+) -> None:
     """Create the data in a place that the user chose. Refuse one that has anything else."""
     files = filesystem(root)
     marker = f"{root}/_bencha.json"
@@ -135,13 +149,33 @@ def _fill(root: str, create: Callable[[Path], None], content: dict) -> None:
     if files.exists(root) and files.ls(root):
         raise ValueError(f"{root} has other files, or data that was not finished")
     if is_url(root):
-        with TemporaryDirectory() as folder:
-            create(Path(folder))
-            # s3fs reads files of this size into memory whole. adlfs reads small blocks.
-            limit = S3_UPLOADS if root.startswith("s3://") else None
-            files.put(f"{folder}/", f"{root}/", recursive=True, batch_size=limit)
+        _upload(root, steps)
     else:
         Path(root).mkdir(parents=True, exist_ok=True)
         create(Path(root))
     # Written last, so an interrupted run never looks complete.
     files.pipe_file(marker, json.dumps(content).encode())
+
+
+def _upload(root: str, steps: list[Callable[[Path], None]]) -> None:
+    """Generate, upload and delete the files of each step, several steps at the same time."""
+    files = filesystem(root)
+    generating, uploading = Semaphore(GENERATE), Semaphore(UPLOADS)
+
+    def run(step: Callable[[Path], None]) -> None:
+        with TemporaryDirectory() as folder:
+            with generating:
+                step(Path(folder))
+            with uploading:
+                files.put(f"{folder}/", f"{root}/", recursive=True)
+
+    # Each thread keeps one step on disk, so slow uploads can't fill it.
+    with ThreadPoolExecutor(GENERATE + UPLOADS) as pool:
+        try:
+            uploads = as_completed([pool.submit(run, step) for step in steps])
+            for number, upload in enumerate(uploads, 1):
+                upload.result()
+                print(f"Uploaded part {number} of {len(steps)}", file=sys.stderr)
+        except BaseException:
+            pool.shutdown(cancel_futures=True)
+            raise

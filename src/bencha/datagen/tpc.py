@@ -2,6 +2,8 @@ import shutil
 import subprocess
 import sysconfig
 from collections import defaultdict
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from .base import DataGenerator
@@ -18,18 +20,43 @@ class TPCGenerator(DataGenerator):
     # Zstandard files are about 20% smaller, but every compression gets the same number of files.
     tables: dict[str, float]
 
-    def create(
-        self, root: Path, scale: float, *, row_group_mb: int, files: int | str, compression: str
+    def steps(
+        self, scale: float, *, files: int | str, **layout: int | str
+    ) -> list[Callable[[Path], None]]:
+        return [
+            partial(self.write, scale=scale, tables=[table], files=count, part=part, **layout)
+            for count, tables in self.tables_by_files(scale, files).items()
+            for table in tables
+            for part in range(1, count + 1)
+        ]
+
+    def create(self, root: Path, scale: float, *, files: int | str, **layout: int | str) -> None:
+        # Faster than the steps, because one process shares the cores better.
+        for count, tables in self.tables_by_files(scale, files).items():
+            self.write(root, scale, tables, count, **layout)
+
+    def write(
+        self,
+        root: Path,
+        scale: float,
+        tables: list[str],
+        files: int,
+        part: int | None = None,
+        *,
+        row_group_mb: int,
+        compression: str,
     ) -> None:
+        """Write all the files of the tables, or only one part."""
         program = shutil.which("tpcgen-cli", path=sysconfig.get_path("scripts")) or "tpcgen-cli"
         # Iceberg can only adopt files without field IDs.
         options = ["--scale-factor", f"{scale:g}", "--field-ids", "false"]
         options += ["--row-group-bytes", f"{row_group_mb}MB", "--output-dir", str(root)]
         options += ["--compression", COMPRESSIONS[compression]]
-        for count, tables in self.tables_by_files(scale, files).items():
-            # With --parts, even 1, every table gets its own folder.
-            split = ["--tables", ",".join(tables), "--parts", str(count)]
-            subprocess.run([program, self.benchmark, "parquet", *options, *split], check=True)
+        # With --parts, even 1, every table gets its own folder.
+        options += ["--tables", ",".join(tables), "--parts", str(files)]
+        if part:
+            options += ["--part", str(part), "--no-progress"]
+        subprocess.run([program, self.benchmark, "parquet", *options], check=True)
 
     def tables_by_files(self, scale: float, files: int | str) -> dict[int, list[str]]:
         """Group the tables by their number of files. With auto, files are about FILE_MB each."""

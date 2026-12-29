@@ -1,11 +1,14 @@
+import asyncio
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from unittest.mock import MagicMock
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
@@ -29,7 +32,7 @@ from bencha import (
 )
 from bencha.cli import main
 from bencha.config import hide_secrets, load_config, parse_config
-from bencha.datagen import GENERATORS, S3_UPLOADS, DataGenerator, clickbench
+from bencha.datagen import GENERATE, GENERATORS, UPLOADS, DataGenerator, clickbench
 from bencha.digest import digest
 from bencha.engines import Engine
 from bencha.engines.spark import _default_memory
@@ -901,7 +904,7 @@ def test_data_can_go_to_s3(bucket, monkeypatch, format):
     assert len(tables) == 8
     assert all(location.startswith(f"{data}/") for location in tables.values())
 
-    monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
+    monkeypatch.setattr(GENERATORS["tpch"], "write", lambda *_: pytest.fail("generated again"))
     for platform in ("duckdb", "polars", "sail", "chdb"):
         if platform == "chdb" and format != "parquet":
             continue
@@ -912,29 +915,73 @@ def test_data_can_go_to_s3(bucket, monkeypatch, format):
         generate("tpcds", SCALE, format, data)
 
 
-def test_uploads_to_s3_are_limited(bucket, monkeypatch):
+def test_files_on_their_way_to_s3_are_limited(bucket, monkeypatch, tmp_path):
     from s3fs import S3FileSystem
 
     upload = S3FileSystem._put_file
-    running, most = 0, 0
+    count = 3 * (GENERATE + UPLOADS)
+    running, most_running, most_on_disk = 0, 0, 0
 
-    async def count(*args, **kwargs):
-        nonlocal running, most
+    async def slow_upload(*args, **kwargs):
+        nonlocal running, most_running, most_on_disk
         running += 1
-        most = max(most, running)
+        await asyncio.sleep(0.3)
+        most_running = max(most_running, running)
+        most_on_disk = max(most_on_disk, len(list(tmp_path.rglob("*.parquet"))))
         await upload(*args, **kwargs)
         running -= 1
 
-    def create(self, root, **_):
+    def write(number, root):
         (root / "region").mkdir()
-        for number in range(3 * S3_UPLOADS):
-            (root / "region" / f"{number}.parquet").write_bytes(b"data")
+        (root / "region" / f"{number}.parquet").write_bytes(b"data")
 
-    monkeypatch.setattr(S3FileSystem, "_put_file", count)
-    monkeypatch.setattr(GENERATORS["tpch"], "create", create)
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(S3FileSystem, "_put_file", slow_upload)
+    steps = [partial(write, number) for number in range(count)]
+    monkeypatch.setattr(GENERATORS["tpch"], "steps", lambda *_, **__: steps)
     tables = generate("tpch", SCALE, data=f"{bucket}/many")
-    assert most == S3_UPLOADS
-    assert len(storage.filesystem(bucket).ls(tables["region"])) == 3 * S3_UPLOADS
+    assert len(storage.filesystem(bucket).ls(tables["region"])) == count
+    assert 1 < most_running <= UPLOADS
+    assert 1 < most_on_disk <= GENERATE + UPLOADS
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_failed_upload_stops_and_never_looks_complete(bucket, monkeypatch, capsys):
+    from s3fs import S3FileSystem
+
+    written = []
+
+    async def fail(*args, **kwargs):
+        raise PermissionError("Access Denied")
+
+    write = GENERATORS["tpch"].write
+    monkeypatch.setattr(
+        GENERATORS["tpch"], "write", lambda *a, **k: (written.append(1), write(*a, **k))
+    )
+    data = f"{bucket}/failed"
+    with monkeypatch.context() as patch:
+        patch.setattr(S3FileSystem, "_put_file", fail)
+        arguments = ["generate", "--benchmark", "tpch", "--scale", str(SCALE), "--files", "20"]
+        assert main([*arguments, "--data", data]) == 2
+    assert "Access Denied" in capsys.readouterr().err
+    assert len(written) < 8 * 20
+    assert not storage.filesystem(bucket).exists(f"{data}/_bencha.json")
+
+
+@pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
+def test_the_steps_write_the_same_files_as_one_run(tmp_path, benchmark):
+    generator = GENERATORS[benchmark]()
+    layout = {"row_group_mb": 128, "files": 3, "compression": "snappy"}
+    (tmp_path / "whole").mkdir()
+    (tmp_path / "steps").mkdir()
+    generator.create(tmp_path / "whole", SCALE, **layout)
+    for step in generator.steps(SCALE, **layout):
+        step(tmp_path / "steps")
+    whole, steps = (
+        {f.relative_to(tmp_path / name): f.read_bytes() for f in (tmp_path / name).rglob("*.*")}
+        for name in ("whole", "steps")
+    )
+    assert whole == steps
 
 
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")
