@@ -43,6 +43,7 @@ class RunResult:
     config: dict = field(default_factory=dict)  # given by the user, with the secrets hidden
     # If the answers were to be checked against the reference, or the id of the run used instead.
     validation: bool | str | None = None
+    tags: list[str] = field(default_factory=list)  # given by the user, such as a customer
 
 
 def create_folder(output: str | Path | None = None) -> str:
