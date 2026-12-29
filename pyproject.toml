@@ -52,7 +52,7 @@ quixote = ["quixote-engine>=0.6"]
 # for aws login.
 cloud = ["adlfs>=2024.7", "azure-identity>=1.17", "botocore[crt]", "s3fs>=2024.7"]
 all = ["bencha[duckdb,chdb,datafusion,polars,spark,sail,quixote,cloud]"]
-dev = ["bencha[all]", "moto[server]", "pytest", "ruff"]
+dev = ["bencha[all]", "moto[server]", "pytest", "pytest-xdist", "ruff"]
 
 [project.scripts]
 bencha = "bencha.cli:main"

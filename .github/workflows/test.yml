@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main] # Pull requests can only use the caches of main.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Together the filters cover every test. Spark runs in one process, because parallel
+        # downloads of its jars can break each other.
+        include:
+          - { name: spark, tests: spark and not s3, workers: 0 }
+          - { name: spark-s3, tests: spark and s3, workers: 0 }
+          - { name: tpcds, tests: not spark and tpcds, workers: auto }
+          - { name: other, tests: not spark and not tpcds, workers: auto }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false # Downloading the wheels is as fast.
+      - name: Cache the Spark jars
+        if: startsWith(matrix.name, 'spark')
+        uses: actions/cache@v6
+        with:
+          path: ~/.ivy2*
+          key: ${{ matrix.name }}-${{ hashFiles('src/bencha/engines/spark.py', 'src/bencha/spark_storage.py') }}
+      - run: uv sync --extra dev
+      - run: uv run --no-sync pytest -n ${{ matrix.workers }} -k "${{ matrix.tests }}" -rs --durations=10
