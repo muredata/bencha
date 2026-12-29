@@ -19,6 +19,11 @@ A benchmarking toolbox for query engines.
 | [Databricks Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/databricks_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [EMR Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/emr_spark.py) (serverless) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Fabric Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/fabric_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| **Spark acceleration** | | | |
+| [Comet](https://github.com/apache/datafusion-comet) | Pending | Pending | Pending |
+| [Gluten/Velox](https://github.com/apache/gluten) | Pending | Pending | Pending |
+| [Databricks Spark (Photon)](https://docs.databricks.com/aws/en/compute/photon) | Pending | Pending | Pending |
+| [Fabric Spark (NEE)](https://learn.microsoft.com/en-us/fabric/data-engineering/native-execution-engine-overview) | Pending | Pending | Pending |
 
 Notes:
 
