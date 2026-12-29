@@ -11,7 +11,7 @@ A tiny benchmarking toolbox for query engines.
 | [DataFusion](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [DuckDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Polars](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [Quixote](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [Quixote](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Sail](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | **Vendor engines** | | | |
