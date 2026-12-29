@@ -14,7 +14,6 @@ concurrency:
 
 jobs:
   fast:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -32,14 +31,24 @@ jobs:
           uv pip install --excludes <(echo pyspark) -e ".[dev]" "pyspark-client>=4.1,<4.2" py4j
       - run: uv run --no-sync pytest -n auto -m "not java" -k "${{ matrix.tests }}" -rs --durations=5
 
-  full:
-    if: github.event_name == 'push'
+  spark:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - parquet and s3
+          - parquet and not s3
+          - delta and s3
+          - delta and not s3
+          - iceberg and s3
+          - iceberg and not s3
+          - not parquet and not delta and not iceberg
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
       # Spark 4.1 does not run on Java 25, the default of the runner.
-      - run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --extra dev pytest -rs --durations=10
+      - run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --extra dev pytest -m java -k "${{ matrix.tests }}" -rs --durations=5
