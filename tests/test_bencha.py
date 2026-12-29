@@ -104,9 +104,24 @@ def test_compare_warns_about_different_values(tmp_path, capsys):
         assert main(["compare", str(tmp_path / "a.json"), str(tmp_path / "b.json")]) == 0
         return capsys.readouterr().out
 
-    assert "1.00x  different values\n" in compared("x", "y")
+    assert "same  different values\n" in compared("x", "y")
     assert "values" not in compared("x", "x")
     assert "Some values were not compared" in compared("x", None)
+
+
+def test_compare_tells_the_faster_run(tmp_path, capsys):
+    files = [tmp_path / name for name in ("a.json", "b.json")]
+    for file, seconds in zip(files, ([0.04, 0.02, 1, None], [0.05, 0.005, 1.001, 1]), strict=True):
+        file.write_text(json.dumps(asdict(result(seconds))))
+    assert main(["compare", *map(str, files)]) == 0
+    assert capsys.readouterr().out.split("\n\n")[1].splitlines() == [
+        "query         A         B   faster",
+        "    1    0.040s    0.050s   A 1.25x",
+        "    2    0.020s    0.005s   B 4.00x",
+        "    3    1.000s    1.001s   same",
+        "    4    failed    1.000s   -",
+        "total    1.060s    1.056s   same",
+    ]
 
 
 def test_a_result_from_before_the_versions_still_loads(tmp_path):
