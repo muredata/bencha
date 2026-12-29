@@ -605,6 +605,16 @@ def test_a_failed_query_is_recorded_and_sets_the_exit_code(monkeypatch, capsys):
     assert "1 failed" in capsys.readouterr().out
 
 
+def test_the_total_tells_how_often_the_queries_ran(monkeypatch, capsys):
+    pytest.importorskip("duckdb")
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"], 2: ["SELECT nope"]})
+    command = f"run --platform duckdb --benchmark tpch --scale {SCALE}".split()
+    main(command)
+    assert "1 failed  (median of 3 runs, 0.0s in all)\n" in capsys.readouterr().out
+    main([*command, "--iterations", "1"])
+    assert "1 failed\n" in capsys.readouterr().out
+
+
 def test_the_command_starts_without_the_slow_libraries():
     script = """
 import sys

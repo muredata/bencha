@@ -32,6 +32,9 @@ Notes:
 bencha generate --benchmark tpch --scale 1 --format delta --data ./data/tpch_sf1
 bencha run --platform duckdb --benchmark tpch --scale 1 --format delta --data ./data/tpch_sf1
 
+# Run each query once for a quick check. The default is the median of 3 runs
+bencha run --platform duckdb --benchmark tpch --scale 1 --iterations 1
+
 # Change engine settings
 bencha run --platform duckdb --benchmark tpch --scale 1 --config threads=4
 
@@ -54,7 +57,7 @@ bencha run --platform duckdb --benchmark tpch --scale 1
     2    0.035s  100 rows
     ...
    22    0.051s  7 rows
-total    1.819s  0 failed
+total    1.819s  0 failed  (median of 3 runs, 5.5s in all)
 22 of 22 answers match the reference
 saved duckdb-tpch-sf1-parquet-20261228T174357-6b8b
 ```
