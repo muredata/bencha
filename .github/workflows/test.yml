@@ -20,20 +20,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Together the filters cover every test. Spark runs in one process, because parallel
-        # downloads of its jars can break each other.
+        # Together the filters cover every test.
         include:
-          - { name: spark, tests: spark and not s3, workers: 0 }
-          - { name: spark-s3, tests: spark and s3, workers: 0 }
-          - { name: tpcds, tests: not spark and tpcds, workers: auto }
-          - { name: s3, tests: not spark and not tpcds and s3, workers: auto }
-          - { name: other, tests: not spark and not tpcds and not s3, workers: auto }
+          - { name: spark, tests: spark and not s3 }
+          - { name: spark-s3, tests: spark and s3 }
+          - { name: tpcds, tests: not spark and tpcds }
+          - { name: s3, tests: not spark and not tpcds and s3 }
+          - { name: other, tests: not spark and not tpcds and not s3 }
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true # Building the wheel of PySpark is slow.
       - name: Cache the Spark jars
+        id: jars
         if: startsWith(matrix.name, 'spark')
         uses: actions/cache@v6
         with:
@@ -41,5 +41,8 @@ jobs:
           key: ${{ matrix.name }}-${{ hashFiles('src/bencha/engines/spark.py', 'src/bencha/spark_storage.py') }}
       - run: uv sync --extra dev
       - name: Run the tests
-        # Spark 4.1 does not run on Java 25, the default of the runner.
-        run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --no-sync pytest -n ${{ matrix.workers }} -k "${{ matrix.tests }}" -rs --durations=10
+        # Spark 4.1 does not run on Java 25, the default of the runner. Without the cache its tests
+        # run one by one, because parallel downloads of the jars can break each other.
+        run: >-
+          JAVA_HOME=$JAVA_HOME_21_X64 uv run --no-sync pytest -k "${{ matrix.tests }}" -rs --durations=10
+          -n ${{ (steps.jars.outcome == 'skipped' || steps.jars.outputs.cache-hit == 'true') && 'auto' || 0 }}

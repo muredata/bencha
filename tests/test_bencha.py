@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
@@ -976,8 +977,8 @@ def test_the_steps_write_the_same_files_as_one_run(tmp_path, benchmark):
     (tmp_path / "whole").mkdir()
     (tmp_path / "steps").mkdir()
     generator.create(tmp_path / "whole", SCALE, **layout)
-    for step in generator.steps(SCALE, **layout):
-        step(tmp_path / "steps")
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(lambda step: step(tmp_path / "steps"), generator.steps(SCALE, **layout)))
     whole, steps = (
         {f.relative_to(tmp_path / name): f.read_bytes() for f in (tmp_path / name).rglob("*.*")}
         for name in ("whole", "steps")
