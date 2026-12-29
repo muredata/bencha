@@ -41,6 +41,8 @@ class RunResult:
     files: int | str | None = None  # per table, or auto
     compression: str | None = None
     config: dict = field(default_factory=dict)  # given by the user, with the secrets hidden
+    # If the answers were to be checked against the reference, or the id of the run used instead.
+    validation: bool | str | None = None
 
 
 def create_folder(output: str | Path | None = None) -> str:

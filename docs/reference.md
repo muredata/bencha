@@ -76,7 +76,15 @@ bencha run --platform duckdb --benchmark tpch --output ./results
 bencha results ./results
 ```
 
-At scale 1, `run` also checks the answers against a [reference](../src/bencha/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers.
+At scale 1, `run` also checks the answers of the last iteration against a [reference](../src/bencha/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers. `--validation false` skips the check.
+
+At other scales, give `--validation` the id, path or URL of another result, or the start of one, to check against the answers of that run:
+
+```bash
+bencha run --platform polars --benchmark tpch --scale 100 --validation duckdb-tpch-sf100
+```
+
+Queries that failed in that run can't be checked. A difference doesn't tell which engine is right, and in some queries of TPC-DS and ClickBench both can be.
 
 `compare` takes the id, path or URL of two or more results of the same benchmark and scale, or the start of one if only one result matches. It also takes a folder, `s3://` and `abfss://` included, and compares every result in it:
 

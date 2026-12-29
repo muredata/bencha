@@ -16,7 +16,7 @@ from .datagen import generate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
 from .digest import digest
 from .engines import ENGINES, Engine
-from .results import QueryResult, RunResult, create_folder, save
+from .results import QueryResult, RunResult, create_folder, load_result, save
 
 
 def run(
@@ -33,6 +33,7 @@ def run(
     files: int | str | None = None,
     compression: str | None = None,
     config: dict | str | Path | None = None,
+    validation: bool | str | Path = True,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
@@ -45,6 +46,10 @@ def run(
 
     The config has settings of the engine by name, such as {"threads": 4} for DuckDB. It can also be
     the path or URL of a JSON file. The result keeps it, without the values that look like secrets.
+
+    The answers of the last iteration are checked against the reference, which only scale 1 has.
+    With validation=False they are not. It can also be the id, path or URL of another result, to
+    check them against the answers of that run at any scale.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -64,7 +69,11 @@ def run(
     config = load_config(config)
     folder = create_folder(output)
 
-    expected = reference.load(benchmark, scale)
+    if isinstance(validation, bool):
+        expected = reference.load(benchmark, scale) if validation else {}
+    else:
+        other = load_result(validation)
+        expected, validation = reference.from_result(other, benchmark, scale), other.id
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     # The engine starts first, so that a bad config fails before the data is generated.
     with _closing(ENGINES[platform](config)) as engine:
@@ -101,6 +110,7 @@ def run(
         format_version=table_version,
         reader=reader,
         config=hide_secrets(config),
+        validation=validation,
         **layout,
     )
     save(result, folder)
