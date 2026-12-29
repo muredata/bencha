@@ -124,6 +124,63 @@ def test_compare_tells_the_faster_run(tmp_path, capsys):
     ]
 
 
+def save_runs(folder, *runs):
+    for name, saved in zip("abcdefghij", runs, strict=False):
+        (folder / f"{name}.json").write_text(json.dumps(asdict(saved)))
+
+
+def test_compare_shows_many_runs_in_one_table(tmp_path, capsys):
+    a = result([2, 1, 1, None])
+    b = replace(result([1, 1, 2, 1]), platform="polars", engine_version="2.10")
+    c = result([4, 1.001, 3, 1])
+    a.config = {"threads": "4"}
+    for one, digests in ((a, "xxxx"), (b, "xyxx"), (c, "xxxx")):
+        for query, value in zip(one.queries, digests, strict=True):
+            query.digest = value
+    c.queries[2].rows = 7
+    save_runs(tmp_path, a, b, c)
+    assert main(["compare", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "A  duckdb  1      tpch sf1 parquet   id",
+        "B  polars  2.10   tpch sf1 parquet   id",
+        "C  duckdb  1      tpch sf1 parquet   id",
+        "",
+        "different threads: A 4, B C default",
+        "",
+        "query         A         B         C   fastest",
+        "    1    2.000s    1.000s    4.000s   B",
+        "    2    1.000s    1.000s    1.001s   A B C    different values: B",
+        "    3    1.000s    2.000s    3.000s   A        different row counts: C",
+        "    4    failed    1.000s    1.000s   -",
+        "total    4.000s    4.000s    8.001s   A B",
+        "          1.00x     1.00x     2.00x",
+        "",
+        "The total covers the 3 queries that every run finished.",
+        "Different values can be fine: engines round halves and pick tied rows differently.",
+    ]
+
+
+def test_compare_only_tells_the_versions_of_runs_that_share_an_engine():
+    old = result([1])
+    other = replace(old, platform="polars", engine_version="3")
+    comparison = compare(old, other, replace(old, engine_version="2"))
+    assert comparison.version_runs == {"engine_version": {0: "1", 2: "2"}}
+
+
+def test_compare_checks_the_scale_of_every_run():
+    with pytest.raises(ValueError, match="differ in scale: 1, 10$"):
+        compare(result([1]), result([1]), result([1], scale=10))
+
+
+def test_compare_needs_two_results_in_a_folder(tmp_path, capsys):
+    save_runs(tmp_path, result([1]))
+    assert main(["compare", str(tmp_path)]) == 2
+    assert "two or more results, but found 1" in capsys.readouterr().err
+    (tmp_path / "other.json").write_text("{}")
+    assert main(["compare", str(tmp_path)]) == 2
+    assert "other.json is not a bencha result" in capsys.readouterr().err
+
+
 def test_a_result_from_before_the_versions_still_loads(tmp_path):
     old = asdict(result([1]))
     for name in (
@@ -878,6 +935,14 @@ def test_datafusion_reads_s3(bucket):
     pytest.importorskip("datafusion")
     outcome = run("datafusion", "tpch", SCALE, iterations=1, data=f"{bucket}/data/parquet")
     assert [q.error for q in outcome.queries if q.error] == []
+
+
+def test_compare_reads_a_folder_in_s3(bucket, capsys):
+    files = storage.filesystem(bucket)
+    for name in "abc":
+        files.pipe_file(f"{bucket}/runs/{name}.json", json.dumps(asdict(result([1]))).encode())
+    assert main(["compare", f"{bucket}/runs/"]) == 0
+    assert "A B C" in capsys.readouterr().out
 
 
 def test_output_and_config_can_go_to_s3(bucket, monkeypatch):
