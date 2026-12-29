@@ -610,7 +610,7 @@ def test_the_command_starts_without_the_slow_libraries():
 import sys
 import bencha.cli
 slow = {"fsspec", "pyarrow", "pyiceberg", "sqlglot"}
-sys.exit(", ".join(slow & sys.modules.keys()))
+assert not slow & sys.modules.keys()
 """
     subprocess.run([sys.executable, "-c", script], check=True)
 
