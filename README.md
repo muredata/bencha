@@ -22,8 +22,8 @@ A benchmarking toolbox for query engines.
 | **Spark acceleration** | | | |
 | [Comet](https://github.com/apache/datafusion-comet) | Pending | Pending | Pending |
 | [Gluten/Velox](https://github.com/apache/gluten) | Pending | Pending | Pending |
-| [Databricks Spark (Photon)](https://docs.databricks.com/aws/en/compute/photon) | Pending | Pending | Pending |
-| [Fabric Spark (NEE)](https://learn.microsoft.com/en-us/fabric/data-engineering/native-execution-engine-overview) | Pending | Pending | Pending |
+| [Databricks Spark](https://docs.databricks.com/aws/en/compute/photon) (Photon) | Pending | Pending | Pending |
+| [Fabric Spark](https://learn.microsoft.com/en-us/fabric/data-engineering/native-execution-engine-overview) (NEE) | Pending | Pending | Pending |
 
 Notes:
 
