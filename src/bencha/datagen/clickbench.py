@@ -1,6 +1,8 @@
 import shutil
 import sys
 import urllib.request
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from ..storage import home
@@ -15,13 +17,15 @@ class ClickBenchGenerator(DataGenerator):
 
     has_options = False
 
-    def create(self, root: Path, scale: float) -> None:
-        (root / "hits").mkdir()
-        for i in range(FILES):
-            print(f"Downloading ClickBench file {i + 1} of {FILES}", file=sys.stderr)
-            raw = download(SOURCE.format(i), home() / "downloads" / f"hits_{i}.parquet")
-            _add_types(raw, root / "hits" / raw.name)
-            raw.unlink()
+    def steps(self, scale: float) -> list[Callable[[Path], None]]:
+        return [partial(self.write, number=i) for i in range(FILES)]
+
+    def write(self, root: Path, number: int) -> None:
+        print(f"Downloading ClickBench file {number + 1} of {FILES}", file=sys.stderr)
+        raw = download(SOURCE.format(number), home() / "downloads" / f"hits_{number}.parquet")
+        (root / "hits").mkdir(exist_ok=True)
+        _add_types(raw, root / "hits" / raw.name)
+        raw.unlink()
 
 
 def download(url: str, target: Path) -> Path:
