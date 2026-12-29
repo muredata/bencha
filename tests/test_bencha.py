@@ -625,6 +625,22 @@ assert not slow & sys.modules.keys()
     subprocess.run([sys.executable, "-c", script], check=True)
 
 
+@pytest.mark.parametrize("platform", ["chdb", "datafusion", "duckdb", "polars", "quixote"])
+def test_the_first_query_loads_no_libraries(platform):
+    # In another process, because this one has already loaded them.
+    script = f"""
+import sys
+import pyarrow  # like run
+from bencha import ENGINES
+engine = ENGINES[{platform!r}]()
+before = set(sys.modules)
+engine.query("SELECT 1 AS a")
+engine.close()
+assert not set(sys.modules) - before
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)
+
+
 def test_cli_reports_bad_input_without_a_traceback(capsys):
     assert main(["compare", "missing", "missing"]) == 2
     assert "0 results match 'missing'" in capsys.readouterr().err

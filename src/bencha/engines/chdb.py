@@ -20,6 +20,7 @@ class ChDB(Engine):
 
     def __init__(self, config: dict[str, str] | None = None):
         import chdb
+        import pandas  # noqa: F401  # chDB would load it during the first query.
         from chdb.session import Session
 
         self.version = chdb.__version__
