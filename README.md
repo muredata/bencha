@@ -16,14 +16,14 @@ A benchmarking toolbox for query engines.
 | [Sail](https://github.com/muredata/bencha/blob/main/src/bencha/engines/sail.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | **Vendor engines** | | | |
-| [Databricks Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/databricks_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Databricks Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/databricks_spark.py) (no Photon) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [EMR Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/emr_spark.py) (serverless) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [Fabric Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/fabric_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Fabric Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/fabric_spark.py) (no NEE) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | **Spark acceleration** | | | |
-| [Comet](https://github.com/apache/datafusion-comet) | Pending | Pending | Pending |
-| [Gluten/Velox](https://github.com/apache/gluten) | Pending | Pending | Pending |
-| [Databricks Spark](https://docs.databricks.com/aws/en/compute/photon) (Photon) | Pending | Pending | Pending |
-| [Fabric Spark](https://learn.microsoft.com/en-us/fabric/data-engineering/native-execution-engine-overview) (NEE) | Pending | Pending | Pending |
+| [Comet](https://github.com/apache/datafusion-comet) | - | - | - |
+| [Gluten/Velox](https://github.com/apache/gluten) | - | - | - |
+| [Databricks Spark](https://docs.databricks.com/aws/en/compute/photon) (Photon) | - | - | - |
+| [Fabric Spark](https://learn.microsoft.com/en-us/fabric/data-engineering/native-execution-engine-overview) (NEE) | - | - | - |
 
 Notes:
 
