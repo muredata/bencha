@@ -19,9 +19,10 @@ A tiny benchmarking toolbox for query engines.
 | [EMR Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [Fabric Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 
-In `--platform`, use lowercase with underscores, such as `databricks_spark`.
+Notes:
 
-Note: tested with snappy Parquet on `abfss://` (`s3://` for EMR, a local disk for Quixote), TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd, Spark accelerators and larger scales.
+- In `--platform`, use lowercase with underscores, such as `databricks_spark`.
+- Tested with snappy Parquet on `abfss://` (`s3://` for EMR, a local disk for Quixote), TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd, Spark accelerators and larger scales.
 
 ## Usage
 
