@@ -20,29 +20,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Together the filters cover every test.
+        # Together the filters cover every test. Spark runs in one process, because starting Java is
+        # slow and parallel downloads of its jars can break each other.
         include:
-          - { name: spark, tests: spark and not s3 }
-          - { name: spark-s3, tests: spark and s3 }
-          - { name: tpcds, tests: not spark and tpcds }
-          - { name: s3, tests: not spark and not tpcds and s3 }
-          - { name: other, tests: not spark and not tpcds and not s3 }
+          - { name: spark, tests: spark and not (parquet or delta or iceberg), workers: 0 }
+          - { name: spark-parquet, tests: spark and parquet, workers: 0 }
+          - { name: spark-delta, tests: spark and delta, workers: 0 }
+          - { name: spark-iceberg, tests: spark and iceberg, workers: 0 }
+          - { name: tpcds, tests: not spark and tpcds, workers: auto }
+          - { name: s3, tests: not spark and not tpcds and s3, workers: auto }
+          - { name: other, tests: not spark and not tpcds and not s3, workers: auto }
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true # Building the wheel of PySpark is slow.
+          prune-cache: true # Downloading the other wheels is faster.
       - name: Cache the Spark jars
-        id: jars
         if: startsWith(matrix.name, 'spark')
         uses: actions/cache@v6
         with:
-          path: ~/.ivy2*
-          key: ${{ matrix.name }}-${{ hashFiles('src/bencha/engines/spark.py', 'src/bencha/spark_storage.py') }}
+          path: ~/.ivy2*/cache
+          key: ${{ matrix.name }}-jars-${{ hashFiles('src/bencha/engines/spark.py', 'src/bencha/spark_storage.py') }}
       - run: uv sync --extra dev
       - name: Run the tests
-        # Spark 4.1 does not run on Java 25, the default of the runner. Without the cache its tests
-        # run one by one, because parallel downloads of the jars can break each other.
-        run: >-
-          JAVA_HOME=$JAVA_HOME_21_X64 uv run --no-sync pytest -k "${{ matrix.tests }}" -rs --durations=10
-          -n ${{ (steps.jars.outcome == 'skipped' || steps.jars.outputs.cache-hit == 'true') && 'auto' || 0 }}
+        # Spark 4.1 does not run on Java 25, the default of the runner.
+        run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --no-sync pytest -n ${{ matrix.workers }} -k "${{ matrix.tests }}" -rs --durations=10
