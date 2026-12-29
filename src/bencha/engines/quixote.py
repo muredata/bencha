@@ -7,8 +7,11 @@ class Quixote(Engine):
     dialect = "duckdb"
 
     def __init__(self, config: dict[str, str] | None = None):
+        import pyarrow
         import quixote
 
+        # With its first array PyArrow loads pandas, if it is there. Do it before the first query.
+        pyarrow.array([])
         self.version = quixote.__version__
         # Quixote refuses numbers as text.
         settings = {n: int(v) if v.isdecimal() else v for n, v in (config or {}).items()}
