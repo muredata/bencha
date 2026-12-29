@@ -7,17 +7,19 @@ A tiny benchmarking toolbox for query engines.
 | | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|:---:|
 | **OSS engines** | | | |
-| [`chdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/chdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`datafusion`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`duckdb`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [`polars`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [`quixote`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`sail`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [chDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/chdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [DataFusion](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [DuckDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Polars](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Quixote](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [Sail](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | **Vendor engines** | | | |
-| [`databricks_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`emr_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [`fabric_spark`](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [Databricks Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [EMR Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [Fabric Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+
+In `--platform`, use lowercase with underscores, such as `databricks_spark`.
 
 Note: tested with snappy Parquet on `abfss://` (`s3://` for EMR, a local disk for Quixote), TPC data from [tpcgen-rs](https://github.com/datafusion-contrib/tpcgen-rs). Pending: Delta, Iceberg, zstd, Spark accelerators and larger scales.
 
