@@ -17,13 +17,13 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, ImportError, OSError) as error:
         hint = ""
         if isinstance(error, ImportError) and getattr(args, "platform", None):
-            hint = f'\nTry: pip install "murebench[{args.platform}]"'
-        print(f"murebench: {error}{hint}", file=sys.stderr)
+            hint = f'\nTry: pip install "bencha[{args.platform}]"'
+        print(f"bencha: {error}{hint}", file=sys.stderr)
         return 2
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="murebench", description="Tiny query engine benchmarks")
+    parser = argparse.ArgumentParser(prog="bencha", description="Tiny query engine benchmarks")
     commands = parser.add_subparsers(required=True)
 
     data = argparse.ArgumentParser(add_help=False)
@@ -161,7 +161,7 @@ def _results(args) -> int:
         try:
             result = load_result(path)
         except ValueError as error:
-            print(f"murebench: {error}", file=sys.stderr)
+            print(f"bencha: {error}", file=sys.stderr)
             continue
         name = path if args.output else result.id
         print(f"{result.total_seconds:>9.3f}s  {result.failed:>2} failed  {name}")

@@ -27,7 +27,7 @@ class RunResult:
     format: str
     iterations: int
     finished_at: str
-    murebench_version: str
+    bencha_version: str
     machine: dict
     total_seconds: float  # without the failed queries
     failed: int
@@ -81,10 +81,12 @@ def load_result(name: str | Path) -> RunResult:
     content = files.cat_file(path)
     try:
         data = json.loads(content)
+        if "murebench_version" in data:  # from before the rename
+            data["bencha_version"] = data.pop("murebench_version")
         data["queries"] = [QueryResult(**query) for query in data["queries"]]
         return RunResult(**data)
     except (ValueError, KeyError, TypeError) as error:
-        raise ValueError(f"{name} is not a murebench result") from error
+        raise ValueError(f"{name} is not a bencha result") from error
 
 
 def saved_results(output: str | Path | None = None) -> list[str]:

@@ -1,10 +1,10 @@
-"""Runs murebench as a Spark job. It takes the same arguments as the murebench command.
+"""Runs bencha as a Spark job. It takes the same arguments as the bencha command.
 
 Fabric: create an environment with the Spark pool to use, add this library as YAML and publish it:
 
     dependencies:
       - pip:
-        - murebench[cloud] @ git+https://github.com/muredata/murebench
+        - bencha[cloud] @ git+https://github.com/muredata/bencha
 
 Then create a Spark Job Definition with this file, a lakehouse, the environment and the arguments.
 A job doesn't mount the lakehouse, so use its URL, abfss://...@onelake.dfs.fabric.microsoft.com/...:
@@ -16,17 +16,17 @@ Parquet works there. Delta doesn't yet, because delta-rs refuses the certificate
 
 Databricks: create a job with a Python script task on a cluster:
 
-    Source              Git provider, https://github.com/muredata/murebench, branch main
+    Source              Git provider, https://github.com/muredata/bencha, branch main
     Path                examples/spark_job.py
-    Dependent library   PyPI, git+https://github.com/muredata/murebench
+    Dependent library   PyPI, git+https://github.com/muredata/bencha
     Parameters          ["run", "--platform", "databricks_spark", "--benchmark", "tpch",
                          "--data", "/Volumes/main/bench/tpch_sf1",
                          "--output", "/Volumes/main/bench/results"]
 
-EMR: put murebench and its dependencies in an archive, for the Python and processor of the job:
+EMR: put bencha and its dependencies in an archive, for the Python and processor of the job:
 
     pip install --target deps --platform manylinux_2_28_aarch64 --python-version 3.11 \\
-        --only-binary :all: s3fs murebench-*.whl
+        --only-binary :all: s3fs bencha-*.whl
     tar -czf deps.tar.gz -C deps .
 
 Upload the archive and this script to S3, and submit the job to EMR Serverless with:
@@ -45,7 +45,7 @@ sys.path.insert(0, "deps")  # the EMR archive
 
 from pyspark.sql import SparkSession  # noqa: E402
 
-from murebench.cli import main  # noqa: E402
+from bencha.cli import main  # noqa: E402
 
 SparkSession.builder.getOrCreate()
 if code := main():

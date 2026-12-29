@@ -1,23 +1,23 @@
-# murebench
+# bencha
 
-<a href="https://github.com/muredata/murebench/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+<a href="https://github.com/muredata/bencha/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 
 A tiny benchmarking toolbox for query engines.
 
 | | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|:---:|
 | **OSS engines** | | | |
-| [chDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/chdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [DataFusion](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [DuckDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [Polars](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [Quixote](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [Sail](https://github.com/muredata/murebench/blob/main/src/murebench/engines/sail.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [chDB](https://github.com/muredata/bencha/blob/main/src/bencha/engines/chdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [DataFusion](https://github.com/muredata/bencha/blob/main/src/bencha/engines/datafusion.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [DuckDB](https://github.com/muredata/bencha/blob/main/src/bencha/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Polars](https://github.com/muredata/bencha/blob/main/src/bencha/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Quixote](https://github.com/muredata/bencha/blob/main/src/bencha/engines/quixote.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Sail](https://github.com/muredata/bencha/blob/main/src/bencha/engines/sail.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | **Vendor engines** | | | |
-| [Databricks Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/databricks_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [EMR Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
-| [Fabric Spark](https://github.com/muredata/murebench/blob/main/src/murebench/engines/fabric_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [Databricks Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/databricks_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
+| [EMR Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/emr_spark.py) (serverless) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [Fabric Spark](https://github.com/muredata/bencha/blob/main/src/bencha/engines/fabric_spark.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 
 Notes:
 
@@ -28,24 +28,24 @@ Notes:
 
 ```bash
 # Create the data in a local folder, s3:// or abfss://, and run on it
-murebench generate --benchmark tpch --scale 1 --format delta --data ./data/tpch_sf1
-murebench run --platform duckdb --benchmark tpch --scale 1 --format delta --data ./data/tpch_sf1
+bencha generate --benchmark tpch --scale 1 --format delta --data ./data/tpch_sf1
+bencha run --platform duckdb --benchmark tpch --scale 1 --format delta --data ./data/tpch_sf1
 
 # Change engine settings
-murebench run --platform duckdb --benchmark tpch --scale 1 --config threads=4
+bencha run --platform duckdb --benchmark tpch --scale 1 --config threads=4
 
 # List the results and compare two of them
-murebench results
-murebench compare FIRST_ID SECOND_ID
+bencha results
+bencha compare FIRST_ID SECOND_ID
 ```
 
-See the [docs](https://github.com/muredata/murebench/blob/main/docs/reference.md) (WIP) for options, paths and credentials.
+See the [docs](https://github.com/muredata/bencha/blob/main/docs/reference.md) (WIP) for options, paths and credentials.
 
 ## Getting started
 
 ```bash
-pip install "murebench[duckdb] @ git+https://github.com/muredata/murebench"
-murebench run --platform duckdb --benchmark tpch --scale 1
+pip install "bencha[duckdb] @ git+https://github.com/muredata/bencha"
+bencha run --platform duckdb --benchmark tpch --scale 1
 ```
 
 ```

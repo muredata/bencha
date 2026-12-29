@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "murebench"
+name = "bencha"
 version = "0.0.1"
 description = "A tiny benchmarking toolbox for query engines."
 readme = "README.md"
@@ -14,8 +14,8 @@ authors = [
 license = "MIT"
 license-files = [
     "LICENSE",
-    "src/murebench/benchmarks/sql/EULA.txt",
-    "src/murebench/benchmarks/sql/NOTICE.txt",
+    "src/bencha/benchmarks/sql/EULA.txt",
+    "src/bencha/benchmarks/sql/NOTICE.txt",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -35,7 +35,7 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/muredata/murebench"
+Repository = "https://github.com/muredata/bencha"
 
 [project.optional-dependencies]
 duckdb = ["duckdb>=1.5"]
@@ -51,11 +51,11 @@ quixote = ["quixote-engine>=0.6"]
 # Older versions of adlfs ignore the host and send OneLake tokens to public Azure. botocore[crt] is
 # for aws login.
 cloud = ["adlfs>=2024.7", "azure-identity>=1.17", "botocore[crt]", "s3fs>=2024.7"]
-all = ["murebench[duckdb,chdb,datafusion,polars,spark,sail,quixote,cloud]"]
-dev = ["murebench[all]", "moto[server]", "pytest", "ruff"]
+all = ["bencha[duckdb,chdb,datafusion,polars,spark,sail,quixote,cloud]"]
+dev = ["bencha[all]", "moto[server]", "pytest", "ruff"]
 
 [project.scripts]
-murebench = "murebench.cli:main"
+bencha = "bencha.cli:main"
 
 [tool.ruff]
 line-length = 100

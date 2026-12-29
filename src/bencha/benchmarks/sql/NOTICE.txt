@@ -4,7 +4,7 @@ The queries in the tpch and tpcds folders are Copyright Transaction Processing P
 (TPC), https://www.tpc.org. They are licensed under the TPC End User License Agreement in EULA.txt,
 and so is any copy of them.
 
-The results of murebench are derived from TPC-H and TPC-DS. They are not audited or endorsed by the
+The results of bencha are derived from TPC-H and TPC-DS. They are not audited or endorsed by the
 TPC and are not comparable to published TPC results. TPC-H and TPC-DS are trademarks of the TPC.
 
 The queries come from the query templates of TPC-H 3.0 and TPC-DS 4.0, with the values that the
