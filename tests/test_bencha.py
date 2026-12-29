@@ -192,6 +192,7 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "files",
         "compression",
         "config",
+        "validation",
     ):
         del old[name]
     del old["queries"][0]["digest"]
@@ -1066,6 +1067,17 @@ def test_the_answers_match_the_reference(capsys):
     assert "22 of 22 answers match the reference\n" in capsys.readouterr().out
     assert main(["run", *options, "--benchmark", "tpch", "--scale", str(SCALE)]) == 0
     assert "answers not checked" in capsys.readouterr().out
+
+
+def test_validation_can_be_off(capsys):
+    options = ["--platform", "duckdb", "--iterations", "1", "--queries", "1"]
+    assert main(["run", *options, "--benchmark", "tpch", "--validation", "false"]) == 0
+    printed = capsys.readouterr().out
+    assert "answers not checked\n" in printed
+    saved = load_result(printed.split()[-1])
+    assert saved.validation is False
+    assert saved.queries[0].correct is None
+    assert saved.queries[0].digest  # compare still needs it
 
 
 def test_a_different_answer_is_reported(monkeypatch, capsys):

@@ -33,6 +33,7 @@ def run(
     files: int | str | None = None,
     compression: str | None = None,
     config: dict | str | Path | None = None,
+    validation: bool = True,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
@@ -45,6 +46,9 @@ def run(
 
     The config has settings of the engine by name, such as {"threads": 4} for DuckDB. It can also be
     the path or URL of a JSON file. The result keeps it, without the values that look like secrets.
+
+    The answers of the last iteration are checked against the reference, which only scale 1 has.
+    With validation=False they are not.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -64,7 +68,7 @@ def run(
     config = load_config(config)
     folder = create_folder(output)
 
-    expected = reference.load(benchmark, scale)
+    expected = reference.load(benchmark, scale) if validation else {}
     statements = queries.load(benchmark, scale, ENGINES[platform].dialect, only)
     # The engine starts first, so that a bad config fails before the data is generated.
     with _closing(ENGINES[platform](config)) as engine:
@@ -101,6 +105,7 @@ def run(
         format_version=table_version,
         reader=reader,
         config=hide_secrets(config),
+        validation=validation,
         **layout,
     )
     save(result, folder)

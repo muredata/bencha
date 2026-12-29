@@ -53,6 +53,12 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         help="engine setting as name=value, or a JSON file or URL with several, can be repeated",
     )
+    runs.add_argument(
+        "--validation",
+        type=_validation,
+        default=True,
+        help="true checks the last answer of each query (default), false doesn't",
+    )
     runs.set_defaults(command=_run)
 
     make = commands.add_parser("generate", parents=[data], help="create the data only")
@@ -74,6 +80,12 @@ def _parser() -> argparse.ArgumentParser:
 
 def _numbers(text: str) -> list[int]:
     return [int(part) for part in text.split(",")]
+
+
+def _validation(text: str) -> bool:
+    if text.lower() not in ("true", "false"):
+        raise argparse.ArgumentTypeError(f"{text!r} is not true or false")
+    return text.lower() == "true"
 
 
 def _run(args) -> int:
@@ -99,6 +111,7 @@ def _run(args) -> int:
         files=args.files,
         compression=args.compression,
         config=parse_config(args.config),
+        validation=args.validation,
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed{_repeats(result)}")
     print(_answers(result))
@@ -116,6 +129,8 @@ def _repeats(result: RunResult) -> str:
 
 
 def _answers(result: RunResult) -> str:
+    if not result.validation:
+        return "answers not checked"
     if result.scale != 1:
         return "answers not checked, only scale 1 has a reference"
     checked = [q.correct for q in result.queries if q.correct is not None]
