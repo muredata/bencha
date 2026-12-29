@@ -1,6 +1,7 @@
 import argparse
 import sys
 from collections import defaultdict
+from collections.abc import Iterator
 from itertools import islice
 from string import ascii_uppercase
 
@@ -60,6 +61,7 @@ def _parser() -> argparse.ArgumentParser:
         help="true checks the last answer of each query (default), false doesn't, and the id, path "
         "or URL of a result checks against that run",
     )
+    _add_tag(runs, "label to find the run by, such as a customer, can be repeated")
     runs.set_defaults(command=_run)
 
     make = commands.add_parser("generate", parents=[data], help="create the data only")
@@ -68,15 +70,21 @@ def _parser() -> argparse.ArgumentParser:
     comparing = commands.add_parser("compare", help="compare two or more results")
     comparing.add_argument(
         "results",
-        nargs="+",
+        nargs="*",
         help="result id, path or URL, the start of one, or a folder of results",
     )
+    _add_tag(comparing, "only runs with this tag, from all saved results if none are given")
     comparing.set_defaults(command=_compare)
 
     results = commands.add_parser("results", help="list saved results")
     results.add_argument("output", nargs="?", help="folder or URL given to run --output")
+    _add_tag(results, "only runs with this tag, can be repeated to need several")
     results.set_defaults(command=_results)
     return parser
+
+
+def _add_tag(parser: argparse.ArgumentParser, help: str) -> None:
+    parser.add_argument("--tag", dest="tags", metavar="TAG", action="append", default=[], help=help)
 
 
 def _numbers(text: str) -> list[int]:
@@ -111,6 +119,7 @@ def _run(args) -> int:
         compression=args.compression,
         config=parse_config(args.config),
         validation=args.validation,
+        tags=args.tags,
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed{_repeats(result)}")
     print(_answers(result))
@@ -156,13 +165,21 @@ def _generate(args) -> int:
 
 
 def _compare(args) -> int:
-    paths = []
-    for name in args.results:
-        paths += saved_results(name) if is_folder(name) else [name]
-    runs = [load_result(path) for path in paths]
+    if args.tags and not args.results:
+        runs = [run for _, run in _load_saved()]
+    else:
+        paths = []
+        for name in args.results:
+            paths += saved_results(name) if is_folder(name) else [name]
+        runs = [load_result(path) for path in paths]
+    runs = [run for run in runs if _has_tags(run, args.tags)]
     if len(runs) < 2:
         raise ValueError(f"compare needs two or more results, but found {len(runs)}")
-    comparison = compare(*runs)
+    try:
+        comparison = compare(*runs)
+    except ValueError as error:
+        hint = ". Add another --tag or give the results to choose from" if args.tags else ""
+        raise ValueError(f"{error}{hint}") from error
     two = len(runs) == 2
     names = _names(len(runs))
     print(f"A: {runs[0].id}\nB: {runs[1].id}\n" if two else f"{_legend(names, runs)}\n")
@@ -256,15 +273,24 @@ def _fastest(seconds: list[float | None], names: list[str]) -> str:
 
 
 def _results(args) -> int:
-    for path in saved_results(args.output):
+    for path, result in _load_saved(args.output):
+        if _has_tags(result, args.tags):
+            name = path if args.output else result.id
+            tags = f"  {', '.join(result.tags)}" if result.tags else ""
+            print(f"{result.total_seconds:>9.3f}s  {result.failed:>2} failed  {name}{tags}")
+    return 0
+
+
+def _load_saved(output: str | None = None) -> Iterator[tuple[str, RunResult]]:
+    for path in saved_results(output):
         try:
-            result = load_result(path)
+            yield path, load_result(path)
         except ValueError as error:
             print(f"bencha: {error}", file=sys.stderr)
-            continue
-        name = path if args.output else result.id
-        print(f"{result.total_seconds:>9.3f}s  {result.failed:>2} failed  {name}")
-    return 0
+
+
+def _has_tags(result: RunResult, tags: list[str]) -> bool:
+    return set(tags) <= set(result.tags)
 
 
 if __name__ == "__main__":

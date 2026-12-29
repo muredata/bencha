@@ -50,6 +50,10 @@ bencha run --platform polars --benchmark tpch --scale 10 --validation FIRST_ID
 bencha results
 bencha compare FIRST_ID SECOND_ID
 bencha compare ~/.bencha/results/*-tpch-sf100-*.json
+
+# Tag the runs for a customer, then compare them all
+bencha run --platform duckdb --benchmark tpch --scale 1 --tag acme
+bencha compare --tag acme
 ```
 
 See the [docs](https://github.com/muredata/bencha/blob/main/docs/reference.md) (WIP) for options, paths and credentials.

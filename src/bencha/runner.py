@@ -34,6 +34,7 @@ def run(
     compression: str | None = None,
     config: dict | str | Path | None = None,
     validation: bool | str | Path = True,
+    tags: str | list[str] | None = None,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
@@ -50,6 +51,8 @@ def run(
     The answers of the last iteration are checked against the reference, which only scale 1 has.
     With validation=False they are not. It can also be the id, path or URL of another result, to
     check them against the answers of that run at any scale.
+
+    The tags, such as the name of a customer, are only in the JSON, not in the id or file name.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -111,6 +114,7 @@ def run(
         reader=reader,
         config=hide_secrets(config),
         validation=validation,
+        tags=[tags] if isinstance(tags, str) else list(tags or []),
         **layout,
     )
     save(result, folder)
