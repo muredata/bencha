@@ -1,4 +1,4 @@
-# bencha
+# Bencha
 
 <a href="https://github.com/muredata/bencha/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 <a href="https://pypi.org/project/bencha/"><img src="https://img.shields.io/pypi/v/bencha.svg" alt="PyPI"></a>

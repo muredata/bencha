@@ -36,7 +36,7 @@ class ChDB(Engine):
 
     def register(self, name: str, location: str, format: str) -> None:
         if format != "parquet":
-            raise ValueError("bencha only reads Parquet with chDB for now")
+            raise ValueError("Bencha only reads Parquet with chDB for now")
         if location.startswith("s3://"):
             self.credentials = self.credentials or aws_credentials()
             self.keys = self.credentials.get_frozen_credentials()

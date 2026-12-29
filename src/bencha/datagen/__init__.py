@@ -80,7 +80,7 @@ def generate(
     """Create the data if it is missing. Return {table: location} for the format.
 
     The tables go to data, a folder or an s3:// or abfss:// URL that gets one folder per table.
-    The default is a folder per benchmark, scale and layout in the bencha home.
+    The default is a folder per benchmark, scale and layout in the Bencha home.
 
     For TPC-H and TPC-DS, row_group_mb is the size of the Parquet row groups before compression
     (default 128). files is the number of files per table, though small tables can get fewer. The
@@ -115,7 +115,7 @@ def generate(
 def _default_folder(
     benchmark: str, scale: float, layout: dict[str, int | str], create: Callable[[Path], None]
 ) -> str:
-    """Return the folder in the bencha home. Create it with the data if it is missing."""
+    """Return the folder in the Bencha home. Create it with the data if it is missing."""
     name = f"sf{scale:g}" + "".join(f"-{option}-{value}" for option, value in layout.items())
     root = home() / "data" / benchmark / name
     if not root.exists():

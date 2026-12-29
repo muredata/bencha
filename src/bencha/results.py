@@ -89,7 +89,7 @@ def load_result(name: str | Path) -> RunResult:
         data["queries"] = [QueryResult(**query) for query in data["queries"]]
         return RunResult(**data)
     except (ValueError, KeyError, TypeError) as error:
-        raise ValueError(f"{name} is not a bencha result") from error
+        raise ValueError(f"{name} is not a Bencha result") from error
 
 
 def is_folder(name: str) -> bool:
