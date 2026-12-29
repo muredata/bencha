@@ -38,6 +38,9 @@ bencha run --platform duckdb --benchmark tpch --scale 1 --iterations 1
 # Change engine settings
 bencha run --platform duckdb --benchmark tpch --scale 1 --config threads=4
 
+# Check the answers against those of another run, at any scale
+bencha run --platform polars --benchmark tpch --scale 10 --validation FIRST_ID
+
 # List the results and compare two or more of them
 bencha results
 bencha compare FIRST_ID SECOND_ID

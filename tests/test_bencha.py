@@ -1080,6 +1080,35 @@ def test_validation_can_be_off(capsys):
     assert saved.queries[0].digest  # compare still needs it
 
 
+def test_another_run_can_be_the_reference(capsys):
+    first = run("duckdb", "tpch", SCALE, only=[1, 6, 14, 22], iterations=1)
+    first.queries[0].digest = "other"
+    first.queries[1].digest = None  # like an older result
+    first.queries[2].error = "Error: no"
+    path = f"{os.environ['BENCHA_HOME']}/results/{first.id}.json"
+    with open(path, "w") as file:
+        json.dump(asdict(first), file)
+    options = ["run", "--platform", "duckdb", "--benchmark", "tpch", "--iterations", "1"]
+    options += ["--scale", str(SCALE), "--queries", "1,6,14,22"]
+    for name in (first.id, path):
+        assert main([*options, "--validation", name]) == 0
+        printed = capsys.readouterr().out
+        assert f"1 of 2 answers match {first.id}, 2 can't be checked\n" in printed
+        assert load_result(printed.split()[-1]).validation == first.id
+
+
+def test_a_reference_that_does_not_fit_fails_before_the_run(monkeypatch, tmp_path):
+    monkeypatch.setattr("bencha.runner.generate", lambda *_, **__: pytest.fail("made data"))
+    file = tmp_path / "other.json"
+    file.write_text(json.dumps(asdict(result([1]))))
+    with pytest.raises(ValueError, match="0 results match 'missing'"):
+        run("duckdb", "tpch", validation="missing")
+    with pytest.raises(ValueError, match="can't validate tpch at scale 10"):
+        run("duckdb", "tpch", 10, validation=file)
+    with pytest.raises(ValueError, match="can't validate tpcds at scale 1"):
+        run("duckdb", "tpcds", validation=file)
+
+
 def test_a_different_answer_is_reported(monkeypatch, capsys):
     monkeypatch.setattr("bencha.reference.load", lambda *_: {1: "other"})
     options = ["--platform", "duckdb", "--iterations", "1", "--queries", "1,6"]
