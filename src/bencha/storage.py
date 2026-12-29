@@ -17,8 +17,8 @@ from pyiceberg.io.fsspec import FsspecFileIO
 
 
 def home() -> Path:
-    """Where data and results live. Set MUREBENCH_HOME to move it."""
-    return Path(os.environ.get("MUREBENCH_HOME", "~/.murebench")).expanduser().resolve()
+    """Where data and results live. Set BENCHA_HOME to move it."""
+    return Path(os.environ.get("BENCHA_HOME", "~/.bencha")).expanduser().resolve()
 
 
 def is_url(location: str) -> bool:
@@ -49,7 +49,7 @@ def filesystem(location: str) -> AbstractFileSystem:
     try:
         files = FsspecFileIO(iceberg_options(location)).get_fs(scheme)
     except ImportError as error:
-        raise ValueError(f'{error}. Try: pip install "murebench[cloud]"') from error
+        raise ValueError(f'{error}. Try: pip install "bencha[cloud]"') from error
     # fsspec would reuse this one with its credentials, even if the environment changes.
     files.clear_instance_cache()
     return files
@@ -117,7 +117,7 @@ def _aws_session():
     try:
         from botocore.session import get_session
     except ImportError:
-        return None  # Without murebench[cloud] there are only the other sign-ins.
+        return None  # Without bencha[cloud] there are only the other sign-ins.
     return get_session()
 
 

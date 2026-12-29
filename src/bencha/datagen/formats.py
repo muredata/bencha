@@ -53,7 +53,7 @@ def add_iceberg(root: str, tables: dict[str, str]) -> dict[str, str]:
         # Spark in Fabric needs the scheme. Not as_uri, because readers don't undo its escapes.
         base = root if is_url(root) else f"file://{root}"
         catalog = SqlCatalog(
-            "murebench", uri="sqlite:///:memory:", warehouse=base, **iceberg_options(root)
+            "bencha", uri="sqlite:///:memory:", warehouse=base, **iceberg_options(root)
         )
         catalog.create_namespace("_iceberg")
         locations = {}

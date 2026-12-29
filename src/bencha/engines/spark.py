@@ -52,7 +52,7 @@ class Spark(SparkSQL):
 
         catalog = "org.apache.spark.sql.delta.catalog.DeltaCatalog"
         session = (
-            SparkSession.builder.appName("murebench")
+            SparkSession.builder.appName("bencha")
             .config(MEMORY, _default_memory())
             .config("spark.ui.enabled", "false")
             .config("spark.jars.packages", ",".join(self.packages))

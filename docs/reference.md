@@ -5,7 +5,7 @@
 Extras: `duckdb`, `chdb`, `datafusion`, `polars`, `spark`, `sail`, `quixote`, `cloud` (for `s3://` and `abfss://`) or `all`. Combine them with commas:
 
 ```bash
-pip install "murebench[duckdb,cloud] @ git+https://github.com/muredata/murebench"
+pip install "bencha[duckdb,cloud] @ git+https://github.com/muredata/bencha"
 ```
 
 ## Engines
@@ -38,7 +38,7 @@ TPC-H and TPC-DS have options for the Parquet files. Give `run` the same ones to
 | `--compression` | `snappy` or `zstd` | `snappy` |
 
 ```bash
-murebench generate --benchmark tpch --scale 100 --row-group-mb 256 --files 16 --compression zstd
+bencha generate --benchmark tpch --scale 100 --row-group-mb 256 --files 16 --compression zstd
 ```
 
 ## Engine settings
@@ -46,14 +46,14 @@ murebench generate --benchmark tpch --scale 100 --row-group-mb 256 --files 16 --
 `--config` takes `name=value`, or a JSON file or URL. Repeat it to add more. The last value wins:
 
 ```bash
-murebench run --platform duckdb --benchmark tpch --config threads=4 --config memory_limit=8GB
-murebench run --platform spark --benchmark tpch --config spark.json --config spark.driver.memory=28g
+bencha run --platform duckdb --benchmark tpch --config threads=4 --config memory_limit=8GB
+bencha run --platform spark --benchmark tpch --config spark.json --config spark.driver.memory=28g
 ```
 
 In a notebook, it is a dictionary or the path of the file:
 
 ```python
-murebench.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
+bencha.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
 ```
 
 - **DuckDB**: its [configuration options](https://duckdb.org/docs/stable/configuration/overview)
@@ -67,14 +67,14 @@ murebench.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16
 
 ## Results
 
-Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It goes to `~/.murebench/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
+Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It goes to `~/.bencha/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
 
 ```bash
-murebench run --platform duckdb --benchmark tpch --output ./results
-murebench results ./results
+bencha run --platform duckdb --benchmark tpch --output ./results
+bencha results ./results
 ```
 
-At scale 1, `run` also checks the answers against a [reference](../src/murebench/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers.
+At scale 1, `run` also checks the answers against a [reference](../src/bencha/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers.
 
 `compare` takes the id, path or URL of two results, or the start of one if only one result matches. It shows:
 
@@ -84,7 +84,7 @@ At scale 1, `run` also checks the answers against a [reference](../src/murebench
 
 ## Credentials
 
-For `s3://` and `abfss://`, murebench uses `aws configure`, `aws login`, `az login`, the managed identity of an Azure VM or environment variables:
+For `s3://` and `abfss://`, bencha uses `aws configure`, `aws login`, `az login`, the managed identity of an Azure VM or environment variables:
 
 - **S3**: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`
 - **Azure**: `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`

@@ -37,10 +37,10 @@ def run(
     """Run a benchmark, save the result as JSON and return it.
 
     The JSON goes to output, a folder or a URL such as s3://bucket/results. The default is the
-    results folder in the murebench home.
+    results folder in the bencha home.
 
     The tables are read from data, a folder or an s3:// or abfss:// URL, and created there if it is
-    empty. The default is a folder in the murebench home. See generate for row_group_mb, files
+    empty. The default is a folder in the bencha home. See generate for row_group_mb, files
     and compression.
 
     The config has settings of the engine by name, such as {"threads": 4} for DuckDB. It can also be
@@ -85,7 +85,7 @@ def run(
         format=format,
         iterations=iterations,
         finished_at=now.isoformat(timespec="seconds"),
-        murebench_version=version("murebench"),
+        bencha_version=version("bencha"),
         machine={"system": machine.platform(), "cpus": os.cpu_count()},
         total_seconds=sum(q.seconds for q in measured if q.error is None),
         failed=sum(q.error is not None for q in measured),

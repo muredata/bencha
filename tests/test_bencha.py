@@ -14,7 +14,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from murebench import (
+from bencha import (
     BENCHMARKS,
     ENGINES,
     FORMATS,
@@ -27,21 +27,21 @@ from murebench import (
     run,
     storage,
 )
-from murebench.cli import main
-from murebench.config import hide_secrets, load_config, parse_config
-from murebench.datagen import GENERATORS, DataGenerator, clickbench
-from murebench.digest import digest
-from murebench.engines import Engine
-from murebench.engines.spark import _default_memory
-from murebench.results import saved_results
+from bencha.cli import main
+from bencha.config import hide_secrets, load_config, parse_config
+from bencha.datagen import GENERATORS, DataGenerator, clickbench
+from bencha.digest import digest
+from bencha.engines import Engine
+from bencha.engines.spark import _default_memory
+from bencha.results import saved_results
 
 SCALE = 0.01
 
 
 @pytest.fixture(scope="module", autouse=True)
-def murebench_home(tmp_path_factory):
+def bencha_home(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("MUREBENCH_HOME", str(tmp_path_factory.mktemp("home")))
+        patch.setenv("BENCHA_HOME", str(tmp_path_factory.mktemp("home")))
         yield
 
 
@@ -181,7 +181,7 @@ def test_compare_tells_the_config_that_differs(tmp_path, capsys):
 )
 def test_a_bad_config_fails_before_the_data(monkeypatch, platform, config, error):
     pytest.importorskip("pysail" if platform == "sail" else platform)
-    monkeypatch.setattr("murebench.runner.generate", lambda *_: pytest.fail("generated the data"))
+    monkeypatch.setattr("bencha.runner.generate", lambda *_: pytest.fail("generated the data"))
     with pytest.raises(ValueError, match=error):
         run(platform, "tpch", config=parse_config([config]))
 
@@ -356,7 +356,7 @@ def test_datafusion_renews_the_keys_of_s3(monkeypatch):
     pytest.importorskip("datafusion")
     from botocore.credentials import ReadOnlyCredentials
 
-    from murebench.engines import datafusion
+    from bencha.engines import datafusion
 
     credentials = MagicMock()
     credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "old")
@@ -387,7 +387,7 @@ def test_chdb_renews_the_keys_of_s3(monkeypatch):
     pytest.importorskip("chdb")
     from botocore.credentials import ReadOnlyCredentials
 
-    from murebench.engines import chdb
+    from bencha.engines import chdb
 
     credentials = MagicMock()
     credentials.get_frozen_credentials.return_value = ReadOnlyCredentials("a", "b", "old")
@@ -493,7 +493,7 @@ def test_a_spark_crash_keeps_the_finished_queries(tmp_path):
     # In another process, because this one can't start Java again.
     script = f"""
 from pyspark import SparkContext
-from murebench import run
+from bencha import run
 
 def crash(query):
     if query.query == 1:
@@ -615,17 +615,17 @@ def test_output_chooses_where_the_result_goes(tmp_path, monkeypatch, capsys):
     assert main(["results", output]) == 0
     printed = capsys.readouterr()
     assert printed.out.endswith(f"{saved}\n")
-    assert "other.json is not a murebench result" in printed.err
+    assert "other.json is not a bencha result" in printed.err
 
 
 def test_a_bad_output_fails_before_the_run(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("murebench.runner.generate", lambda *_: pytest.fail("the run started"))
+    monkeypatch.setattr("bencha.runner.generate", lambda *_: pytest.fail("the run started"))
     file = tmp_path / "file"
     file.touch()
     for output in (file, "nope://bucket/results"):
         command = f"run --platform duckdb --benchmark tpch --output {output}"
         assert main(command.split()) == 2
-        assert "murebench: " in capsys.readouterr().err
+        assert "bencha: " in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("format", FORMATS)
@@ -655,7 +655,7 @@ def test_data_of_another_benchmark_or_scale_is_refused(tmp_path):
 
 
 def test_data_from_before_the_layout_options_is_refused(tmp_path):
-    (tmp_path / "_murebench.json").write_text(json.dumps({"benchmark": "tpch", "scale": SCALE}))
+    (tmp_path / "_bencha.json").write_text(json.dumps({"benchmark": "tpch", "scale": SCALE}))
     with pytest.raises(ValueError, match="'row_group_mb': 128, 'files': 'auto'"):
         generate("tpch", SCALE, data=tmp_path)
 
@@ -693,13 +693,29 @@ def test_the_number_of_files_follows_the_table_size(benchmark, table, files):
 
 def test_data_from_before_the_compression_option_is_snappy(tmp_path):
     tables = generate("tpch", SCALE, data=tmp_path)
-    marker = tmp_path / "_murebench.json"
+    marker = tmp_path / "_bencha.json"
     content = json.loads(marker.read_text())
     assert content.pop("compression") == "snappy"
     marker.write_text(json.dumps(content))
     assert generate("tpch", SCALE, data=tmp_path) == tables
     with pytest.raises(ValueError, match="already has other data"):
         generate("tpch", SCALE, data=tmp_path, compression="zstd")
+
+
+def test_data_and_results_from_before_the_rename_still_work(tmp_path, monkeypatch):
+    pytest.importorskip("duckdb")
+    monkeypatch.setattr(queries, "load", lambda *_: {1: ["SELECT 1"]})
+    data, output = tmp_path / "data", tmp_path / "results"
+    result = run("duckdb", "tpch", SCALE, iterations=1, data=data, output=output)
+    [file] = output.iterdir()
+    file.write_text(file.read_text().replace("bencha_version", "murebench_version"))
+    assert load_result(file) == result
+
+    (data / "_bencha.json").rename(data / "_murebench.json")
+    monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
+    assert len(generate("tpch", SCALE, data=data)) == 8
+    with pytest.raises(ValueError, match="already has other data"):
+        generate("tpch", 1, data=data)
 
 
 def test_unknown_compression():
@@ -736,7 +752,7 @@ def test_duckdb_renews_the_keys_of_aws_login(monkeypatch):
     pytest.importorskip("duckdb")
     keys = iter("abc")
     monkeypatch.setattr(
-        "murebench.engines.duckdb.aws_login",
+        "bencha.engines.duckdb.aws_login",
         lambda location: {"id": next(keys), "secret": "secret", "token": "token"},
     )
     engine = ENGINES["duckdb"]()
@@ -765,8 +781,8 @@ def bucket():
         patch.setenv("AWS_ENDPOINT_URL", f"http://{host}")
         patch.setenv("AWS_ALLOW_HTTP", "true")
         patch.setattr(ENGINES["duckdb"], "_sign_in", sign_in)
-        storage.filesystem("s3://murebench").mkdir("murebench")
-        yield "s3://murebench"
+        storage.filesystem("s3://bencha").mkdir("bencha")
+        yield "s3://bencha"
     server.stop()
 
 
@@ -862,14 +878,14 @@ def test_spark_gets_the_keys_for_storage_paths(platform_session, monkeypatch):
 
 @pytest.fixture
 def local_session(platform_session, monkeypatch):
-    """A session that murebench starts itself, instead of finding it on the platform."""
+    """A session that bencha starts itself, instead of finding it on the platform."""
     monkeypatch.setattr("pyspark.sql.SparkSession.getActiveSession", lambda: None)
     monkeypatch.setattr(ENGINES["spark"], "start", lambda self: platform_session)
     return platform_session
 
 
 def test_local_spark_gets_azure_tokens(local_session, monkeypatch):
-    monkeypatch.setattr("murebench.spark_storage.azure_token", lambda: "token")
+    monkeypatch.setattr("bencha.spark_storage.azure_token", lambda: "token")
     engine = ENGINES["spark"]()
     engine.register("a", "abfss://box@mine.dfs.core.windows.net/a", "parquet")
     engine.register("b", "abfss://box@mine.dfs.core.windows.net/b", "parquet")
@@ -887,7 +903,7 @@ def test_local_spark_gets_azure_tokens(local_session, monkeypatch):
 
 def test_local_spark_renews_the_aws_keys(local_session, monkeypatch):
     signed_in = MagicMock()
-    monkeypatch.setattr("murebench.spark_storage.aws_credentials", lambda: signed_in)
+    monkeypatch.setattr("bencha.spark_storage.aws_credentials", lambda: signed_in)
     engine = ENGINES["spark"]()
     engine.register("a", "s3://bucket/a", "parquet")
     signed_in.get_frozen_credentials.return_value = MagicMock(access_key="new")
@@ -912,7 +928,7 @@ def test_the_answers_match_the_reference(capsys):
 
 
 def test_a_different_answer_is_reported(monkeypatch, capsys):
-    monkeypatch.setattr("murebench.reference.load", lambda *_: {1: "other"})
+    monkeypatch.setattr("bencha.reference.load", lambda *_: {1: "other"})
     options = ["--platform", "duckdb", "--iterations", "1", "--queries", "1,6"]
     assert main(["run", *options, "--benchmark", "tpch"]) == 0
     printed = capsys.readouterr().out

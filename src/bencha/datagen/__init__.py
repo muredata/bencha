@@ -72,7 +72,7 @@ def generate(
     """Create the data if it is missing. Return {table: location} for the format.
 
     The tables go to data, a folder or an s3:// or abfss:// URL that gets one folder per table.
-    The default is a folder per benchmark, scale and layout in the murebench home.
+    The default is a folder per benchmark, scale and layout in the bencha home.
 
     For TPC-H and TPC-DS, row_group_mb is the size of the Parquet row groups before compression
     (default 128). files is the number of files per table, though small tables can get fewer. The
@@ -105,7 +105,7 @@ def generate(
 def _default_folder(
     benchmark: str, scale: float, layout: dict[str, int | str], create: Callable[[Path], None]
 ) -> str:
-    """Return the folder in the murebench home. Create it with the data if it is missing."""
+    """Return the folder in the bencha home. Create it with the data if it is missing."""
     name = f"sf{scale:g}" + "".join(f"-{option}-{value}" for option, value in layout.items())
     root = home() / "data" / benchmark / name
     if not root.exists():
@@ -121,7 +121,9 @@ def _default_folder(
 def _fill(root: str, create: Callable[[Path], None], content: dict) -> None:
     """Create the data in a place that the user chose. Refuse one that has anything else."""
     files = filesystem(root)
-    marker = f"{root}/_murebench.json"
+    marker = f"{root}/_bencha.json"
+    if not files.exists(marker) and files.exists(f"{root}/_murebench.json"):
+        marker = f"{root}/_murebench.json"  # from before the rename
     if files.exists(marker):
         found = json.loads(files.cat_file(marker))
         if "files" in found:
