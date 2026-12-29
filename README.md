@@ -8,7 +8,7 @@ A tiny benchmarking toolbox for query engines.
 |---|---|---|:---:|
 | **OSS engines** | | | |
 | [chDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/chdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
-| [DataFusion](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [DataFusion](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10, 100] | ✓ [sf10] | ✓ |
 | [DuckDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Polars](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Quixote](https://github.com/muredata/murebench/blob/main/src/murebench/engines/quixote.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
