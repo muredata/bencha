@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "bencha"
 version = "0.0.1"
-description = "A tiny benchmarking toolbox for query engines."
+description = "A benchmarking toolbox for query engines."
 readme = "README.md"
 authors = [
     { name = "Mure Data" },
