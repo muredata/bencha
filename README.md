@@ -1,8 +1,9 @@
 # bencha
 
 <a href="https://github.com/muredata/bencha/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+<a href="https://pypi.org/project/bencha/"><img src="https://img.shields.io/pypi/v/bencha.svg" alt="PyPI"></a>
 
-A tiny benchmarking toolbox for query engines.
+A benchmarking toolbox for query engines.
 
 | | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|:---:|
