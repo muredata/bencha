@@ -62,3 +62,6 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+markers = ["java: starts Spark, which is slow (pull requests leave it out)"]

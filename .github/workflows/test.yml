@@ -3,46 +3,42 @@ name: Test
 on:
   pull_request:
   push:
-    branches: [main] # Pull requests can only use the caches of main.
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
   group: test-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: ${{ matrix.name }}
+  fast:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        # Together the filters cover every test. Spark runs in one process, because starting Java is
-        # slow and parallel downloads of its jars can break each other.
-        include:
-          - { name: spark, tests: spark and not (parquet or delta or iceberg), workers: 0 }
-          - { name: spark-parquet, tests: spark and parquet, workers: 0 }
-          - { name: spark-delta, tests: spark and delta, workers: 0 }
-          - { name: spark-iceberg, tests: spark and iceberg, workers: 0 }
-          - { name: tpcds, tests: not spark and tpcds, workers: auto }
-          - { name: s3, tests: not spark and not tpcds and s3, workers: auto }
-          - { name: other, tests: not spark and not tpcds and not s3, workers: auto }
+        tests: [tpcds, s3 and not tpcds, not s3 and not tpcds]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          enable-cache: true # Building the wheel of PySpark is slow.
-          prune-cache: true # Downloading the other wheels is faster.
-      - name: Cache the Spark jars
-        if: startsWith(matrix.name, 'spark')
-        uses: actions/cache@v6
+          enable-cache: false
+      # The client is all that the tests without Java need. PySpark takes 20 seconds to build.
+      - run: |
+          uv venv
+          uv pip install --excludes <(echo pyspark) -e ".[dev]" "pyspark-client>=4.1,<4.2" py4j
+      - run: uv run --no-sync pytest -n auto -m "not java" -k "${{ matrix.tests }}" -rs --durations=5
+
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          path: ~/.ivy2*/cache
-          key: ${{ matrix.name }}-jars-${{ hashFiles('src/bencha/engines/spark.py', 'src/bencha/spark_storage.py') }}
-      - run: uv sync --extra dev
-      - name: Run the tests
-        # Spark 4.1 does not run on Java 25, the default of the runner.
-        run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --no-sync pytest -n ${{ matrix.workers }} -k "${{ matrix.tests }}" -rs --durations=10
+          enable-cache: false
+      # Spark 4.1 does not run on Java 25, the default of the runner.
+      - run: JAVA_HOME=$JAVA_HOME_21_X64 uv run --extra dev pytest -rs --durations=10
