@@ -29,7 +29,7 @@ from bencha import (
 )
 from bencha.cli import main
 from bencha.config import hide_secrets, load_config, parse_config
-from bencha.datagen import GENERATORS, DataGenerator, clickbench
+from bencha.datagen import GENERATORS, S3_UPLOADS, DataGenerator, clickbench
 from bencha.digest import digest
 from bencha.engines import Engine
 from bencha.engines.spark import _default_memory
@@ -853,6 +853,31 @@ def test_data_can_go_to_s3(bucket, monkeypatch, format):
         assert [q.error for q in outcome.queries if q.error] == []
     with pytest.raises(ValueError, match="already has other data"):
         generate("tpcds", SCALE, format, data)
+
+
+def test_uploads_to_s3_are_limited(bucket, monkeypatch):
+    from s3fs import S3FileSystem
+
+    upload = S3FileSystem._put_file
+    running, most = 0, 0
+
+    async def count(*args, **kwargs):
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await upload(*args, **kwargs)
+        running -= 1
+
+    def create(self, root, **_):
+        (root / "region").mkdir()
+        for number in range(3 * S3_UPLOADS):
+            (root / "region" / f"{number}.parquet").write_bytes(b"data")
+
+    monkeypatch.setattr(S3FileSystem, "_put_file", count)
+    monkeypatch.setattr(GENERATORS["tpch"], "create", create)
+    tables = generate("tpch", SCALE, data=f"{bucket}/many")
+    assert most == S3_UPLOADS
+    assert len(storage.filesystem(bucket).ls(tables["region"])) == 3 * S3_UPLOADS
 
 
 @pytest.mark.skipif(not shutil.which("java"), reason="Spark needs Java")

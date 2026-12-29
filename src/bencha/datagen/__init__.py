@@ -21,6 +21,7 @@ GENERATORS: dict[str, type[DataGenerator]] = {
 }
 
 DEFAULT_LAYOUT = {"row_group_mb": 128, "files": "auto", "compression": "snappy"}
+S3_UPLOADS = 12  # files at a time, about 1.5 GB of memory. The default of fsspec is 128.
 
 
 def resolve_scale(benchmark: str, scale: float) -> float:
@@ -136,7 +137,9 @@ def _fill(root: str, create: Callable[[Path], None], content: dict) -> None:
     if is_url(root):
         with TemporaryDirectory() as folder:
             create(Path(folder))
-            files.put(f"{folder}/", f"{root}/", recursive=True)
+            # s3fs reads files of this size into memory whole. adlfs reads small blocks.
+            limit = S3_UPLOADS if root.startswith("s3://") else None
+            files.put(f"{folder}/", f"{root}/", recursive=True, batch_size=limit)
     else:
         Path(root).mkdir(parents=True, exist_ok=True)
         create(Path(root))
