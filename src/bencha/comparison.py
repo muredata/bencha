@@ -29,14 +29,6 @@ class QueryComparison:
     def finished(self) -> bool:
         return None not in self.seconds
 
-    @property
-    def first(self) -> float | None:
-        return self.seconds[0]
-
-    @property
-    def second(self) -> float | None:
-        return self.seconds[1]
-
 
 @dataclass
 class Comparison:
@@ -45,22 +37,6 @@ class Comparison:
     totals: list[float]  # by run
     version_runs: dict[str, dict[int, object]]  # the versions and data layout that differ, by run
     config_runs: dict[str, dict[int, object]]  # the settings that differ, None if not given
-
-    @property
-    def first_total(self) -> float:
-        return self.totals[0]
-
-    @property
-    def second_total(self) -> float:
-        return self.totals[1]
-
-    @property
-    def versions(self) -> dict[str, tuple]:
-        return {name: tuple(values.values()) for name, values in self.version_runs.items()}
-
-    @property
-    def config(self) -> dict[str, tuple]:
-        return {name: tuple(values.values()) for name, values in self.config_runs.items()}
 
 
 def compare(first: RunResult, second: RunResult, *others: RunResult) -> Comparison:
