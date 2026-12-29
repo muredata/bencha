@@ -7,7 +7,7 @@ A tiny benchmarking toolbox for query engines.
 | | [TPC-H](https://www.tpc.org/tpch/) | [TPC-DS](https://www.tpc.org/tpcds/) | [ClickBench](https://github.com/ClickHouse/ClickBench) |
 |---|---|---|:---:|
 | **OSS engines** | | | |
-| [chDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/chdb.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
+| [chDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/chdb.py) | ✓ [sf10, 100] | ✓ [sf10] | ✓ |
 | [DataFusion](https://github.com/muredata/murebench/blob/main/src/murebench/engines/datafusion.py) | ✓ [sf10] | ✓ [sf10] | ✓ |
 | [DuckDB](https://github.com/muredata/murebench/blob/main/src/murebench/engines/duckdb.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
 | [Polars](https://github.com/muredata/murebench/blob/main/src/murebench/engines/polars.py) | ✓ [sf10, 100] | ✓ [sf10, 100] | ✓ |
