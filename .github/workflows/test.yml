@@ -32,6 +32,7 @@ jobs:
       - run: uv run --no-sync pytest -n auto -m "not java" -k "${{ matrix.tests }}" -rs --durations=5
 
   spark:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
