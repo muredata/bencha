@@ -1,5 +1,4 @@
-import os
-import platform as machine
+import platform as python
 import warnings
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -10,7 +9,7 @@ from statistics import median
 from time import perf_counter
 from uuid import uuid4
 
-from . import reference
+from . import machine, reference
 from .config import hide_location, hide_secrets, load_config
 from .datagen import generate, locate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
@@ -35,6 +34,7 @@ def run(
     config: dict | str | Path | None = None,
     validation: bool | str | Path = True,
     tags: str | list[str] | None = None,
+    drop_cache: bool = False,
 ) -> RunResult:
     """Run a benchmark, save the result as JSON and return it.
 
@@ -48,11 +48,15 @@ def run(
     The config has settings of the engine by name, such as {"threads": 4} for DuckDB. It can also be
     the path or URL of a JSON file. The result keeps it, without the values that look like secrets.
 
-    The answers of the last iteration are checked against the reference, which only scale 1 has.
+    The answers of the last iteration are checked against the reference, which there is for
+    scale 1, and for TPC-H also at 10 and 100.
     With validation=False they are not. It can also be the id, path or URL of another result, to
     check them against the answers of that run at any scale.
 
     The tags, such as the name of a customer, are only in the JSON, not in the id or file name.
+
+    With drop_cache, the file cache of the system is emptied once, before the first query, so that
+    the data comes from the disk. It needs Linux and root, or sudo without a password.
 
     Data generation and table registration are not part of the query times. A query that fails is
     recorded with its error and the run goes on.
@@ -67,6 +71,10 @@ def run(
         raise ValueError(f"Unknown platform {platform!r}, choose from {', '.join(ENGINES)}")
     if iterations < 1:
         raise ValueError("Iterations must be at least 1")
+    if drop_cache:
+        if ENGINES[platform].managed:
+            raise ValueError(f"{platform} can't drop the file cache of its cluster")
+        machine.drop_cache()  # Also here, so that it fails before the data is generated.
     scale = resolve_scale(benchmark, scale)
     layout = resolve_layout(benchmark, row_group_mb, files, compression)
     config = load_config(config)
@@ -83,6 +91,8 @@ def run(
         tables = generate(benchmark, scale, format, data, **layout)
         # All the tables are made together, so any of them will do.
         table_version = format_version(next(iter(tables.values())), format)
+        if drop_cache:
+            machine.drop_cache()
         for name, location in tables.items():
             engine.register(name, location, format)
         # Every engine reads Parquet on its own.
@@ -104,7 +114,7 @@ def run(
         iterations=iterations,
         finished_at=now.isoformat(timespec="seconds"),
         bencha_version=version("bencha"),
-        machine={"system": machine.platform(), "cpus": os.cpu_count()},
+        machine=machine.describe(),
         total_seconds=sum(q.seconds for q in measured if q.error is None),
         failed=sum(q.error is not None for q in measured),
         queries=measured,
@@ -116,8 +126,9 @@ def run(
         validation=validation,
         tags=[tags] if isinstance(tags, str) else list(tags or []),
         data=hide_location(locate(benchmark, scale, layout, data)),
-        python_version=machine.python_version(),
+        python_version=python.python_version(),
         java_version=engine.java_version,
+        drop_cache=drop_cache,
         **layout,
     )
     save(result, folder)

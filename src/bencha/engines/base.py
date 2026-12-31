@@ -12,6 +12,7 @@ class Engine(ABC):
     version: str
     runtime_version: str | None = None  # of the managed platform, such as Databricks 18.0
     java_version: str | None = None  # of the engines that run on Java
+    managed = False  # if a cluster that Bencha can't see runs the queries
     settings: dict[str, str | None] = {}  # what affects speed on this platform, for the result
 
     @abstractmethod
