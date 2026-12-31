@@ -11,6 +11,7 @@ class Engine(ABC):
     dialect: str  # SQLGlot dialect that the queries are translated to
     version: str
     runtime_version: str | None = None  # of the managed platform, such as Databricks 18.0
+    java_version: str | None = None  # of the engines that run on Java
     settings: dict[str, str | None] = {}  # what affects speed on this platform, for the result
 
     @abstractmethod

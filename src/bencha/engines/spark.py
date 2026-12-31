@@ -43,6 +43,7 @@ class Spark(SparkSQL):
         else:
             self._configure()
         self.version = self.session.version
+        self.java_version = self._java_property("java.version")
         self.settings = {name: self.session.conf.get(name, None) for name in self.recorded}
         if self.owned:
             self.settings[MEMORY] = self._java_memory()
@@ -68,9 +69,15 @@ class Spark(SparkSQL):
         logging.getLogger("SQLQueryContextLogger").setLevel(logging.CRITICAL)
         return session
 
+    def _java_property(self, name: str) -> str | None:
+        try:
+            return self.session._jvm.java.lang.System.getProperty(name)
+        except Exception:
+            return None  # A platform can refuse access to the JVM.
+
     def _java_memory(self) -> str:
         """Return the memory that Java started with. It stays the same when a session stops."""
-        memory = self.session._jvm.java.lang.System.getProperty(MEMORY, "1g")
+        memory = self._java_property(MEMORY) or "1g"
         if self.config.get(MEMORY, memory) != memory:
             self.close()
             raise ValueError(

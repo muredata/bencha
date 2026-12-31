@@ -11,8 +11,8 @@ from time import perf_counter
 from uuid import uuid4
 
 from . import reference
-from .config import hide_secrets, load_config
-from .datagen import generate, resolve_layout, resolve_scale
+from .config import hide_location, hide_secrets, load_config
+from .datagen import generate, locate, resolve_layout, resolve_scale
 from .datagen.formats import format_version
 from .digest import digest
 from .engines import ENGINES, Engine
@@ -115,6 +115,9 @@ def run(
         config=hide_secrets(config),
         validation=validation,
         tags=[tags] if isinstance(tags, str) else list(tags or []),
+        data=hide_location(locate(benchmark, scale, layout, data)),
+        python_version=machine.python_version(),
+        java_version=engine.java_version,
         **layout,
     )
     save(result, folder)

@@ -59,7 +59,7 @@ bencha.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
 ```
 
 - **DuckDB**: its [configuration options](https://duckdb.org/docs/stable/configuration/overview)
-- **chDB**: the [settings of a ClickHouse session](https://clickhouse.com/docs/operations/settings/settings). It only reads Parquet for now, and `abfss://` needs an account key or the managed identity of an Azure VM.
+- **chDB**: the [settings of a ClickHouse session](https://clickhouse.com/docs/operations/settings/settings), and `tmp_path` for the folder of its temporary files, such as `tmp_path=/mnt/tmp`. The default is the temporary folder of the system, which can be a small disk. chDB only reads Parquet for now, and `abfss://` needs an account key or the managed identity of an Azure VM.
 - **Spark**: any Spark setting. `spark` gets 60% of the machine's memory by default, between 4 and 31 GB.
 - **Fabric, Databricks and EMR**: only what a running session can change, and it is put back after the run. Set the rest, such as executor memory, where the session starts.
 - **Sail**: its own settings, such as `execution.batch_size`, not those of Spark
@@ -71,7 +71,7 @@ bencha.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
 
 Each query runs 3 times, and its time is the median. The total adds up those medians, so the run itself takes about three times as long. `--iterations` changes the number of runs, such as `--iterations 1` for a quick check.
 
-Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It goes to `~/.bencha/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
+Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It also has the folder of the data, without the name of the bucket or the storage account. It goes to `~/.bencha/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
 
 ```bash
 bencha run --platform duckdb --benchmark tpch --output ./results

@@ -44,6 +44,9 @@ class RunResult:
     # If the answers were to be checked against the reference, or the id of the run used instead.
     validation: bool | str | None = None
     tags: list[str] = field(default_factory=list)  # given by the user, such as a customer
+    data: str | None = None  # folder or URL of the tables, without the account or the bucket
+    python_version: str | None = None
+    java_version: str | None = None  # None for the engines without Java
 
 
 def create_folder(output: str | Path | None = None) -> str:

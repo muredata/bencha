@@ -94,10 +94,10 @@ def generate(
     generator = GENERATORS[benchmark]()
     create = partial(generator.create, scale=scale, **layout)
 
+    root = locate(benchmark, scale, layout, data)
     if data is None:
-        root = _default_folder(benchmark, scale, layout, create)
+        _fill_default(Path(root), create)
     else:
-        root = resolve(data)
         steps = generator.steps(scale, **layout)
         _fill(root, create, steps, {"benchmark": benchmark, "scale": scale, **layout})
 
@@ -112,12 +112,18 @@ def generate(
     return tables
 
 
-def _default_folder(
-    benchmark: str, scale: float, layout: dict[str, int | str], create: Callable[[Path], None]
+def locate(
+    benchmark: str, scale: float, layout: dict[str, int | str], data: str | Path | None
 ) -> str:
-    """Return the folder in the Bencha home. Create it with the data if it is missing."""
+    """Return the folder or URL of the tables: the given one, or one in the Bencha home."""
+    if data is not None:
+        return resolve(data)
     name = f"sf{scale:g}" + "".join(f"-{option}-{value}" for option, value in layout.items())
-    root = home() / "data" / benchmark / name
+    return str(home() / "data" / benchmark / name)
+
+
+def _fill_default(root: Path, create: Callable[[Path], None]) -> None:
+    """Create the data in the Bencha home if it is missing."""
     if not root.exists():
         # Build next to the final directory, so an interrupted run never looks complete.
         building = root.with_name(root.name + ".building")
@@ -125,7 +131,6 @@ def _default_folder(
         building.mkdir(parents=True)
         create(building)
         building.replace(root)
-    return str(root)
 
 
 def _fill(

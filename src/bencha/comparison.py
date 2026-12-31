@@ -7,6 +7,8 @@ from .results import QueryResult, RunResult
 VERSIONS = {
     "engine_version": ["platform"],
     "runtime_version": ["platform"],
+    "python_version": [],
+    "java_version": ["platform"],
     "format_version": ["format"],
     "reader": ["platform", "format"],
     "row_group_mb": [],
