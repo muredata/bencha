@@ -819,6 +819,21 @@ def test_fabric_spark_reads_the_lakehouse_and_records_its_settings(platform_sess
     platform_session.stop.assert_not_called()
 
 
+def test_fabric_spark_only_turns_on_a_native_engine_that_is_there(platform_session):
+    conf = {"spark.native.enabled": "false", "spark.plugins": "a,org.apache.gluten.GlutenPlugin"}
+    platform_session.conf.get, platform_session.conf.set = conf.get, conf.__setitem__
+    engine = ENGINES["fabric_spark"]({"spark.native.enabled": "true"})
+    assert engine.settings["spark.native.enabled"] == "true"
+    engine.close()
+    assert conf["spark.native.enabled"] == "false"
+
+    del conf["spark.plugins"]
+    ENGINES["fabric_spark"]({"spark.native.enabled": "false"}).close()
+    with pytest.raises(ValueError, match="has no native engine"):
+        ENGINES["fabric_spark"]({"spark.native.enabled": "true"})
+    assert conf["spark.native.enabled"] == "false"
+
+
 @pytest.mark.parametrize("option", ["data", "output"])
 def test_a_lakehouse_that_is_not_mounted_is_refused(option):
     with pytest.raises(ValueError, match="only mounts it in notebooks"):
