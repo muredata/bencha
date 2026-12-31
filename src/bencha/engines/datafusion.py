@@ -25,6 +25,11 @@ class DataFusion(Engine):
             except Exception as error:
                 raise ValueError(f"DataFusion refused {name}: {error}") from error
 
+    @property
+    def cores(self) -> int | None:
+        partitions = "SHOW datafusion.execution.target_partitions"
+        return int(self.rows(self.context.sql(partitions).to_arrow_table())[0][1])
+
     def register(self, name: str, location: str, format: str) -> None:
         if format != "parquet":
             raise ValueError(f"datafusion only reads parquet, not {format}")

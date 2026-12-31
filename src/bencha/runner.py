@@ -102,6 +102,7 @@ def run(
             measured.append(_measure(engine, number, parts, iterations, expected.get(number)))
             if on_query:
                 on_query(measured[-1])
+        cores = _cores(engine)  # At the end, because a cluster can start its workers late.
 
     now = datetime.now(UTC)
     result = RunResult(
@@ -128,6 +129,7 @@ def run(
         data=hide_location(locate(benchmark, scale, layout, data)),
         python_version=python.python_version(),
         java_version=engine.java_version,
+        cores=cores,
         drop_cache=drop_cache,
         **layout,
     )
@@ -145,6 +147,14 @@ def _closing(engine: Engine):
             engine.close()
         except Exception as error:
             warnings.warn(f"The engine did not close: {error}", stacklevel=4)
+
+
+def _cores(engine: Engine) -> int | None:
+    """Ask the engine for its cores. One that crashed can't tell, but its result still counts."""
+    try:
+        return engine.cores
+    except Exception:
+        return None
 
 
 def _measure(

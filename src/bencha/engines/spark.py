@@ -49,6 +49,11 @@ class Spark(SparkSQL):
         if self.owned:
             self.settings[MEMORY] = self._java_memory()
 
+    @property
+    def cores(self) -> int | None:
+        # All the cores of the workers, or of the machine if it is alone.
+        return self.session.sparkContext.defaultParallelism
+
     def start(self):
         from pyspark.sql import SparkSession
 

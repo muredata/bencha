@@ -25,6 +25,10 @@ class Quixote(Engine):
         except (TypeError, ValueError, NotImplementedError) as error:
             raise ValueError(f"Quixote refused the config: {error}") from error
 
+    @property
+    def cores(self) -> int | None:
+        return self.runtime.cpu_threads
+
     def register(self, name: str, location: str, format: str) -> None:
         if format != "parquet":
             raise ValueError(f"quixote only reads parquet, not {format}")
