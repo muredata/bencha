@@ -10,6 +10,8 @@ from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
 from functools import partial
+from pathlib import Path
+from platform import python_version
 from unittest.mock import MagicMock
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
@@ -32,7 +34,7 @@ from bencha import (
     storage,
 )
 from bencha.cli import main
-from bencha.config import hide_secrets, load_config, parse_config
+from bencha.config import hide_location, hide_secrets, load_config, parse_config
 from bencha.datagen import GENERATE, GENERATORS, UPLOADS, DataGenerator, clickbench
 from bencha.datagen.formats import add_iceberg
 from bencha.digest import digest
@@ -339,6 +341,9 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "config",
         "validation",
         "tags",
+        "data",
+        "python_version",
+        "java_version",
     ):
         del old[name]
     del old["queries"][0]["digest"]
@@ -375,6 +380,26 @@ def test_secrets_are_hidden():
     assert set(hide_secrets(secrets).values()) == {"(hidden)"}
     plain = {"threads": "4", "spark.sql.warehouse.dir": "abfss://box@mine.dfs.core.windows.net/a"}
     assert hide_secrets(plain) == plain
+
+
+@pytest.mark.parametrize(
+    "location, hidden",
+    [
+        ("/mnt/tpch", "/mnt/tpch"),
+        (str(Path.home() / "tpch"), "~/tpch"),
+        ("s3://mine/data/tpch", "s3://(hidden)/data/tpch"),
+        (
+            "abfss://box@mine.dfs.core.windows.net/tpch?sig=a",
+            "abfss://(hidden)@(hidden).dfs.core.windows.net/tpch",
+        ),
+        (
+            "abfss://mine@onelake.dfs.fabric.microsoft.com/a.Lakehouse/Files/tpch",
+            "abfss://(hidden)@onelake.dfs.fabric.microsoft.com/a.Lakehouse/Files/tpch",
+        ),
+    ],
+)
+def test_the_owner_of_a_folder_is_hidden(location, hidden):
+    assert hide_location(location) == hidden
 
 
 def test_compare_tells_the_config_that_differs(tmp_path, capsys):
@@ -637,6 +662,31 @@ def test_chdb_only_reads_parquet():
         run("chdb", "tpch", SCALE, "delta", iterations=1)
 
 
+def test_chdb_writes_its_temporary_files_to_tmp_path(tmp_path, monkeypatch):
+    pytest.importorskip("chdb")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    folder = tmp_path / "new" / "spill"
+    # Sorting goes to disk above 10 MB.
+    config = {"tmp_path": folder, "max_bytes_before_external_sort": 10**7}
+    config["max_bytes_ratio_before_external_sort"] = 0
+    engine = ENGINES["chdb"]({name: str(value) for name, value in config.items()})
+    assert engine.settings == {"tmp_path": str(folder)}
+    assert os.environ["TMPDIR"] == str(tmp_path)
+    engine.query("SELECT number FROM numbers(5000000) ORDER BY sipHash64(number) LIMIT 4000000, 1")
+    written = "SELECT value FROM system.events WHERE event = 'ExternalSortWritePart'"
+    assert engine.rows(engine.query(written))[0][0] > 0
+    with pytest.raises(ValueError, match="already runs with tmp_path"):
+        ENGINES["chdb"]({"tmp_path": str(tmp_path / "other")})
+    engine.close()
+
+    engine = ENGINES["chdb"]()
+    assert engine.settings == {"tmp_path": str(tmp_path)}
+    engine.close()
+    (tmp_path / "file").touch()
+    with pytest.raises(ValueError, match="can't write to the tmp_path"):
+        ENGINES["chdb"]({"tmp_path": str(tmp_path / "file")})
+
+
 @pytest.mark.parametrize("format", FORMATS)
 @pytest.mark.parametrize("benchmark", ["tpch", "tpcds"])
 def test_run_sail(benchmark, format):
@@ -675,6 +725,7 @@ def test_run_spark(format):
     assert outcome.failed == 0
     readers = {"parquet": None, "delta": "delta-spark 4.5.0", "iceberg": "iceberg-spark 1.12.0"}
     assert outcome.reader == readers[format]
+    assert outcome.java_version[0].isdigit()
 
 
 @pytest.mark.java
@@ -899,7 +950,10 @@ def test_data_chooses_where_the_tables_go(tmp_path, monkeypatch, format):
     monkeypatch.setattr(GENERATORS["tpch"], "create", lambda *_: pytest.fail("generated again"))
     for platform in ("duckdb", "polars"):
         pytest.importorskip(platform)
-        assert run(platform, "tpch", SCALE, format, iterations=1, data=folder).failed == 0
+        outcome = run(platform, "tpch", SCALE, format, iterations=1, data=folder)
+        assert (outcome.failed, outcome.data) == (0, str(folder))
+        assert outcome.python_version == python_version()
+        assert outcome.java_version is None
 
 
 def test_data_of_another_benchmark_or_scale_is_refused(tmp_path):

@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import storage
 
@@ -38,6 +39,20 @@ def parse_config(options: list[str]) -> dict[str, str]:
 def hide_secrets(config: dict[str, str]) -> dict[str, str]:
     """Hide the values that look like secrets, because results can be shared."""
     return {n: "(hidden)" if SECRET.search(f"{n}={v}") else v for n, v in config.items()}
+
+
+def hide_location(location: str) -> str:
+    """Hide who owns the folder: the bucket, the storage account or the user of the machine."""
+    if not storage.is_url(location):
+        path, home = Path(location), Path.home()
+        return f"~/{path.relative_to(home)}" if path.is_relative_to(home) else location
+    url = urlsplit(location)
+    if url.scheme == "s3":
+        return f"s3://(hidden){url.path}"
+    account, _, host = url.netloc.rpartition("@")[2].partition(".")
+    if not account.endswith("onelake"):  # the same for everyone, unlike a storage account
+        account = "(hidden)"
+    return f"abfss://(hidden)@{account}.{host}{url.path}"
 
 
 def _text(name: str, value) -> str:

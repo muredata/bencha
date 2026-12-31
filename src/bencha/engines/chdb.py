@@ -1,5 +1,9 @@
 import os
+from pathlib import Path
+from tempfile import TemporaryFile
+from unittest.mock import patch
 
+from ..config import hide_location
 from ..storage import aws_credentials, aws_region, azure_account, azure_key
 from .base import Engine
 
@@ -26,8 +30,11 @@ class ChDB(Engine):
         self.version = chdb.__version__
         self.tables: dict[str, str] = {}  # the ones on S3
         self.credentials = self.keys = None  # of S3
-        self.session = Session()
-        for name, value in (self.defaults | (config or {})).items():
+        settings = self.defaults | (config or {})
+        folder = settings.pop("tmp_path", None)
+        self.session = _open(Session, folder) if folder else Session()
+        self.settings = {"tmp_path": hide_location(str(_tmp_path(self.session)))}
+        for name, value in settings.items():
             try:
                 self.session.query(f"SET {name} = {_text(value)}")
             except Exception as error:
@@ -68,6 +75,32 @@ class ChDB(Engine):
 
     def close(self) -> None:
         self.session.close()
+
+
+def _open(Session, folder: str):
+    """Open a session with its temporary files in the folder, which is created if missing.
+
+    chDB ignores the tmp_path of ClickHouse and only follows TMPDIR, which it reads here.
+    """
+    path = Path(os.path.abspath(os.path.expanduser(folder)))
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        TemporaryFile(dir=path).close()  # chDB would use another folder without saying so.
+    except OSError as error:
+        raise ValueError(f"chDB can't write to the tmp_path {folder}: {error}") from error
+    with patch.dict(os.environ, {"TMPDIR": str(path)}):
+        session = Session()
+    if (used := _tmp_path(session)) != path:
+        session.close()
+        raise ValueError(
+            f"chDB already runs with tmp_path={used}. Close its other sessions to change it"
+        )
+    return session
+
+
+def _tmp_path(session) -> Path:
+    disk = "SELECT path FROM system.disks WHERE name = 'default'"
+    return Path(session.query(disk, "TabSeparatedRaw").bytes().decode().strip()).parent
 
 
 def _scan(location: str, keys=None) -> str:
