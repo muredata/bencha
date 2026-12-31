@@ -7,11 +7,13 @@ from .results import RunResult
 def load(benchmark: str, scale: float) -> dict[int, str]:
     """Return the digest of the right answer by query number, or nothing without a reference.
 
-    All the benchmarks have one at scale 1, and TPC-H also at 10 and 100. They come from DuckDB at
-    scale 1 and DataFusion at the others, and the other engines agree.
+    All the benchmarks have one at scale 1, and TPC-H and TPC-DS also at 10 and 100. At scale 1 they
+    come from DuckDB, for TPC-H at the others from DataFusion, and the other engines agree. For
+    TPC-DS at 10 and 100 they are the answers that every engine gave.
 
     Some queries are missing because more than one answer is right: those of ClickBench with ties at
-    their limit, and 78 of TPC-DS, where engines round halves differently.
+    their limit, and 78 of TPC-DS, where engines round halves differently. TPC-DS also lacks 49, 65
+    and 98 at scale 10 and 100, and 7, 26 and 54 at 100, because the engines don't agree there.
     """
     file = Path(__file__).with_name("benchmarks") / "reference.json"
     name = benchmark if scale == 1 else f"{benchmark}-sf{scale:g}"

@@ -1373,10 +1373,11 @@ def test_the_answers_match_the_reference(capsys):
     assert "answers not checked, there is no reference for scale 0.01" in capsys.readouterr().out
 
 
-def test_tpch_has_a_reference_at_the_usual_scales():
+def test_tpc_has_a_reference_at_the_usual_scales():
     assert [len(reference.load("tpch", scale)) for scale in (1, 10.0, 100, 30)] == [22, 22, 22, 0]
     assert reference.load("tpch", 10) != reference.load("tpch", 100)
-    assert reference.load("tpcds", 10) == {}
+    assert [len(reference.load("tpcds", scale)) for scale in (1, 10, 100, 30)] == [98, 95, 92, 0]
+    assert reference.load("tpcds", 10) != reference.load("tpcds", 100)
 
 
 def test_an_azure_vm_tells_its_size_and_image(monkeypatch):
