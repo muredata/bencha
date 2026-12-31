@@ -18,6 +18,10 @@ class Polars(Engine):
         self.version = polars.__version__
         self.context = polars.SQLContext()
 
+    @property
+    def cores(self) -> int | None:
+        return self.polars.thread_pool_size()
+
     def register(self, name: str, location: str, format: str) -> None:
         if format == "parquet":
             frame = self.polars.scan_parquet(

@@ -2,6 +2,7 @@ import shutil
 import sys
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 
@@ -10,6 +11,8 @@ from .base import DataGenerator
 
 SOURCE = "https://datasets.clickhouse.com/hits_compatible/athena_partitioned/hits_{}.parquet"
 FILES = 100
+# At a time, because the server is slow for each one. A file takes about 0.6 GB of memory.
+DOWNLOADS = 8
 
 
 class ClickBenchGenerator(DataGenerator):
@@ -19,6 +22,15 @@ class ClickBenchGenerator(DataGenerator):
 
     def steps(self, scale: float) -> list[Callable[[Path], None]]:
         return [partial(self.write, number=i) for i in range(FILES)]
+
+    def create(self, root: Path, scale: float, **layout: int | str) -> None:
+        with ThreadPoolExecutor(DOWNLOADS) as pool:
+            try:
+                for _ in pool.map(lambda step: step(root), self.steps(scale)):
+                    pass
+            except BaseException:
+                pool.shutdown(cancel_futures=True)
+                raise
 
     def write(self, root: Path, number: int) -> None:
         print(f"Downloading ClickBench file {number + 1} of {FILES}", file=sys.stderr)

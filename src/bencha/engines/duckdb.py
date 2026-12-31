@@ -15,6 +15,10 @@ class DuckDB(Engine):
             raise ValueError(f"DuckDB refused the config: {error}") from error
         self.renew = None  # a location whose keys expire during a run
 
+    @property
+    def cores(self) -> int | None:
+        return self.connection.execute("SELECT current_setting('threads')").fetchone()[0]
+
     def register(self, name: str, location: str, format: str) -> None:
         self._sign_in(location)
         location = location.removeprefix("file://").replace("'", "''")

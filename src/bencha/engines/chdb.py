@@ -41,6 +41,11 @@ class ChDB(Engine):
                 self.session.close()
                 raise ValueError(f"chDB refused the config: {error}") from error
 
+    @property
+    def cores(self) -> int | None:
+        threads = self.session.query("SELECT getSetting('max_threads')", "ArrowTable")
+        return int(threads.column(0)[0].as_py())
+
     def register(self, name: str, location: str, format: str) -> None:
         if format != "parquet":
             raise ValueError("Bencha only reads Parquet with chDB for now")

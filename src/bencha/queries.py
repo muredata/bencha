@@ -31,12 +31,27 @@ def _translate(sql: str, dialect: str, wide_averages: bool = False) -> str:
     if dialect == "spark":
         sql = sql.replace(r"'\1'", "'$1'")
     tree = sqlglot.parse_one(sql, read="duckdb")
+    if dialect == "spark":
+        _keep_meaning_in_java(tree)
     if dialect == "clickhouse":
         _keep_meaning_in_clickhouse(tree)
     if wide_averages:
         for average in tree.find_all(exp.Avg):
             average.set("this", exp.cast(average.this, "double"))
     return tree.sql(dialect=dialect)
+
+
+def _keep_meaning_in_java(tree: exp.Expression) -> None:
+    """Make the regular expressions of Java match the same texts as those of the other engines.
+
+    In Java a dot doesn't match a carriage return, and $ also matches before a line break at the
+    end. A few addresses in ClickBench have them, which changes the groups of query 29.
+    """
+    for replace in tree.find_all(exp.RegexpReplace):
+        pattern = replace.expression.name
+        if pattern.endswith(".*$"):
+            pattern = pattern.removesuffix(".*$") + r"[^\n]*\z"
+            replace.set("expression", exp.Literal.string(pattern))
 
 
 def _keep_meaning_in_clickhouse(tree: exp.Expression) -> None:

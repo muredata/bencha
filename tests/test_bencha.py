@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -344,6 +345,7 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "data",
         "python_version",
         "java_version",
+        "cores",
     ):
         del old[name]
     del old["queries"][0]["digest"]
@@ -465,6 +467,41 @@ def test_tpch_query_11_fraction_follows_the_scale():
 def test_regular_expression_groups_follow_the_engine():
     assert "'$1'" in queries.load("clickbench", 1, "spark", [29])[29][0]
     assert r"'\1'" in queries.load("clickbench", 1, "postgres", [29])[29][0]
+
+
+def test_regular_expressions_match_the_same_in_java():
+    [query] = queries.load("clickbench", 1, "spark", [29])[29]
+    pattern = query.split("'")[1].replace("\\\\", "\\")
+    assert pattern == r"^https?://(?:www\.)?([^/]+)/[^\n]*\z"
+    # Python writes the same pattern with a capital Z.
+    pattern = pattern.replace(r"\z", r"\Z")
+    assert re.sub(pattern, r"\1", "http://a.com/x\ry") == "a.com"
+    assert re.sub(pattern, r"\1", "http://a.com/x\n") == "http://a.com/x\n"
+
+
+@pytest.mark.parametrize("platform", ["duckdb", "polars", "datafusion", "chdb", "quixote", "sail"])
+def test_the_result_tells_the_cores(platform):
+    pytest.importorskip({"quixote": "quixote", "sail": "pysail"}.get(platform, platform))
+    assert run(platform, "tpch", SCALE, only=[6], iterations=1).cores == os.cpu_count()
+
+
+def test_the_cores_follow_the_config():
+    pytest.importorskip("duckdb")
+    outcome = run("duckdb", "tpch", SCALE, only=[6], iterations=1, config={"threads": 1})
+    assert outcome.cores == 1
+
+
+def test_a_failed_download_stops_the_others(monkeypatch, tmp_path):
+    started = []
+
+    def download(url, target):
+        started.append(url)
+        raise OSError("no network")
+
+    monkeypatch.setattr(clickbench, "download", download)
+    with pytest.raises(OSError, match="no network"):
+        generate("clickbench", data=tmp_path)
+    assert len(started) < clickbench.FILES
 
 
 def test_queries_keep_their_meaning_in_clickhouse():

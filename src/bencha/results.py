@@ -47,6 +47,7 @@ class RunResult:
     data: str | None = None  # folder or URL of the tables, without the account or the bucket
     python_version: str | None = None
     java_version: str | None = None  # None for the engines without Java
+    cores: int | None = None  # that a query could use, which can be less than the machine has
 
 
 def create_folder(output: str | Path | None = None) -> str:

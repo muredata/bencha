@@ -23,6 +23,7 @@ class Sail(SparkSQL):
             for name, value in (config or {}).items()
         }
         with patch.dict(os.environ, variables):
+            self.parallelism = int(os.environ.get("SAIL_EXECUTION__DEFAULT_PARALLELISM", 0))
             try:
                 self.server = SparkConnectServer()
             except RuntimeError as error:
@@ -31,6 +32,11 @@ class Sail(SparkSQL):
         host, port = self.server.listening_address
         # Always its own session, because an active one would run the queries on Spark.
         self.session = SparkSession.builder.remote(f"sc://{host}:{port}").create()
+
+    @property
+    def cores(self) -> int | None:
+        # Sail doesn't tell, but by default it uses all of them.
+        return self.parallelism or os.cpu_count()
 
     def register(self, name: str, location: str, format: str) -> None:
         # Sail takes the folder of an Iceberg table instead of its metadata file.
