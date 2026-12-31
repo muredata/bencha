@@ -4,11 +4,15 @@ from .spark import Spark
 class FabricSpark(Spark):
     """Spark in Microsoft Fabric, on the session of the notebook or the Spark job."""
 
+    managed = True
     recorded = (
         "spark.native.enabled",
         "spark.synapse.vegas.useCache",
         "spark.executor.cores",
         "spark.executor.memory",
+        "spark.dynamicAllocation.maxExecutors",
+        "spark.driver.cores",
+        "spark.driver.memory",
     )
     # Fabric doesn't tell its runtime, but each one has its own Spark version.
     runtimes = {"3.5": "1.3", "4.1": "2.0"}

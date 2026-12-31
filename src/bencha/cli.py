@@ -2,6 +2,7 @@ import argparse
 import sys
 from collections.abc import Iterator
 
+from . import reference
 from .benchmarks import BENCHMARKS
 from .comparison import compare
 from .config import parse_config
@@ -58,6 +59,11 @@ def _parser() -> argparse.ArgumentParser:
         default=True,
         help="true checks the last answer of each query (default), false doesn't, and the id, path "
         "or URL of a result checks against that run",
+    )
+    runs.add_argument(
+        "--drop-cache",
+        action="store_true",
+        help="empty the file cache before the first query, needs Linux and root or sudo",
     )
     _add_tag(runs, "label to find the run by, such as a customer, can be repeated")
     runs.set_defaults(command=_run)
@@ -124,6 +130,7 @@ def _run(args) -> int:
         config=parse_config(args.config),
         validation=args.validation,
         tags=args.tags,
+        drop_cache=args.drop_cache,
     )
     print(f"total {result.total_seconds:>8.3f}s  {result.failed} failed{_repeats(result)}")
     print(_answers(result))
@@ -144,8 +151,8 @@ def _answers(result: RunResult) -> str:
     if not result.validation:
         return "answers not checked"
     other = isinstance(result.validation, str)
-    if result.scale != 1 and not other:
-        return "answers not checked, only scale 1 has a reference"
+    if not other and not reference.load(result.benchmark, result.scale):
+        return f"answers not checked, there is no reference for scale {result.scale:g}"
     checked = [q.correct for q in result.queries if q.correct is not None]
     source = result.validation if other else "the reference"
     text = f"{sum(checked)} of {len(checked)} answers match {source}"

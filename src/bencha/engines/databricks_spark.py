@@ -9,6 +9,7 @@ class DatabricksSpark(Spark):
     The data has to be in a volume. Its path, /Volumes/..., is the same for Python and Spark.
     """
 
+    managed = True
     recorded = (
         "spark.databricks.clusterUsageTags.runtimeEngine",  # PHOTON or STANDARD
         "spark.databricks.workerNodeTypeId",

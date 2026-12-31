@@ -1,4 +1,5 @@
 import asyncio
+import io
 import json
 import os
 import shutil
@@ -29,7 +30,9 @@ from bencha import (
     compare,
     generate,
     load_result,
+    machine,
     queries,
+    reference,
     run,
     storage,
 )
@@ -344,6 +347,7 @@ def test_a_result_from_before_the_versions_still_loads(tmp_path):
         "data",
         "python_version",
         "java_version",
+        "drop_cache",
     ):
         del old[name]
     del old["queries"][0]["digest"]
@@ -1314,7 +1318,64 @@ def test_the_answers_match_the_reference(capsys):
     assert main(["run", *options, "--benchmark", "tpch"]) == 0
     assert "22 of 22 answers match the reference\n" in capsys.readouterr().out
     assert main(["run", *options, "--benchmark", "tpch", "--scale", str(SCALE)]) == 0
-    assert "answers not checked" in capsys.readouterr().out
+    assert "answers not checked, there is no reference for scale 0.01" in capsys.readouterr().out
+
+
+def test_tpch_has_a_reference_at_the_usual_scales():
+    assert [len(reference.load("tpch", scale)) for scale in (1, 10.0, 100, 30)] == [22, 22, 22, 0]
+    assert reference.load("tpch", 10) != reference.load("tpch", 100)
+    assert reference.load("tpcds", 10) == {}
+
+
+def test_an_azure_vm_tells_its_size_and_image(monkeypatch):
+    image = {"publisher": "Canonical", "offer": "ubuntu", "sku": "server", "version": "24.04.1"}
+    compute = {"vmSize": "Standard_E8ads_v5", "location": "westeurope", "subscriptionId": "mine"}
+    compute["storageProfile"] = {"imageReference": image}
+    opener = MagicMock()
+    opener.return_value.open.return_value.__enter__.side_effect = lambda: io.StringIO(
+        json.dumps(compute)
+    )
+    monkeypatch.setattr(machine, "build_opener", opener)
+    monkeypatch.setattr(machine.Path, "read_text", lambda _: "another machine")
+    assert machine._azure() == {}
+    opener.assert_not_called()
+
+    monkeypatch.setattr(machine.Path, "read_text", lambda _: machine.AZURE + "\n")
+    found = {"size": "Standard_E8ads_v5", "region": "westeurope"}
+    assert machine._azure() == found | {"image": "Canonical:ubuntu:server:24.04.1"}
+    compute["storageProfile"]["imageReference"] = {"id": "/subscriptions/mine/images/a"}
+    assert machine._azure() == found | {"image": None}
+    opener.return_value.open.side_effect = TimeoutError
+    assert machine._azure() == {}
+
+
+def test_the_cache_is_dropped_after_the_data_and_before_the_queries(monkeypatch, capsys):
+    steps = []
+    monkeypatch.setattr(machine, "drop_cache", lambda: steps.append("drop"))
+    monkeypatch.setattr(
+        "bencha.runner.generate", lambda *a, **b: steps.append("data") or make(*a, **b)
+    )
+    options = ["run", "--platform", "duckdb", "--benchmark", "tpch", "--iterations", "1"]
+    options += ["--scale", str(SCALE), "--queries", "1"]
+    make = generate
+    assert main([*options, "--drop-cache"]) == 0
+    assert steps == ["drop", "data", "drop"]
+    assert load_result(capsys.readouterr().out.split()[-1]).drop_cache is True
+    with pytest.raises(ValueError, match="can't drop the file cache"):
+        run("fabric_spark", "tpch", drop_cache=True)
+
+
+def test_dropping_the_cache_without_permission_fails(monkeypatch):
+    monkeypatch.setattr(machine.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(machine.os, "geteuid", lambda: 1000)
+    refused = subprocess.CalledProcessError(1, "sudo", stderr=b"a password is required")
+    monkeypatch.setattr(machine.subprocess, "run", MagicMock(side_effect=refused))
+    with pytest.raises(ValueError, match="needs root.*a password is required"):
+        machine.drop_cache()
+    assert machine.subprocess.run.call_args.args[0][:2] == ["sudo", "-n"]
+    monkeypatch.setattr(machine.platform, "system", lambda: "Darwin")
+    with pytest.raises(ValueError, match="Only Linux"):
+        machine.drop_cache()
 
 
 def test_validation_can_be_off(capsys):

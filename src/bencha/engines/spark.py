@@ -2,6 +2,7 @@ import logging
 import os
 from urllib.parse import urlsplit
 
+from ..machine import memory_bytes
 from ..spark_storage import CloudStorage
 from ..storage import azure_key, is_url
 from .base import Engine
@@ -158,7 +159,5 @@ class Spark(SparkSQL):
 
 def _default_memory() -> str:
     """Take 60% of the machine, from 4 GB to 31 GB. Above that Java needs larger pointers."""
-    if not hasattr(os, "sysconf"):  # Windows
-        return "4g"
-    machine = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    machine = memory_bytes() or 0  # unknown in Windows
     return f"{min(max(machine * 6 // 10 // 2**30, 4), 31)}g"

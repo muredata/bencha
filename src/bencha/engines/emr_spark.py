@@ -4,6 +4,7 @@ from .spark import Spark
 class EmrSpark(Spark):
     """Spark in an Amazon EMR job, on the session that the job script opens."""
 
+    managed = True
     recorded = (
         "spark.executor.cores",
         "spark.executor.memory",

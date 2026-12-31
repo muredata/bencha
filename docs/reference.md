@@ -71,7 +71,9 @@ bencha.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
 
 Each query runs 3 times, and its time is the median. The total adds up those medians, so the run itself takes about three times as long. `--iterations` changes the number of runs, such as `--iterations 1` for a quick check.
 
-Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It also has the folder of the data, without the name of the bucket or the storage account. It goes to `~/.bencha/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
+The first iteration can be slower, because it reads the data from the disk and the others find it in memory. Data that was just generated is in memory too. `--drop-cache` empties that cache once before the first query. It needs Linux, and root or `sudo` without a password. It isn't for Fabric, Databricks and EMR.
+
+Each run saves a JSON file with the times, versions and settings, without the values that look like secrets. It also has the folder of the data, without the name of the bucket or the storage account, and the processor and memory of the machine. On an Azure VM, it has its size, region and image. It goes to `~/.bencha/results`, or to the folder, `s3://` or `abfss://` path in `--output`:
 
 ```bash
 bencha run --platform duckdb --benchmark tpch --output ./results
@@ -86,7 +88,7 @@ bencha results --tag acme
 bencha compare --tag acme --tag no-photon
 ```
 
-At scale 1, `run` also checks the answers of the last iteration against a [reference](../src/bencha/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers. `--validation false` skips the check.
+At scale 1, and for TPC-H also at 10 and 100, `run` checks the answers of the last iteration against a [reference](../src/bencha/benchmarks/reference.json) and marks the queries that differ. It can't check 78 of TPC-DS, where engines round differently, or 9 queries of ClickBench, where ties allow several right answers. `--validation false` skips the check.
 
 At other scales, give `--validation` the id, path or URL of another result, or the start of one, to check against the answers of that run:
 
