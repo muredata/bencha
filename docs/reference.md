@@ -61,7 +61,7 @@ bencha.run("fabric_spark", "tpch", config={"spark.sql.shuffle.partitions": 16})
 - **DuckDB**: its [configuration options](https://duckdb.org/docs/stable/configuration/overview)
 - **chDB**: the [settings of a ClickHouse session](https://clickhouse.com/docs/operations/settings/settings), and `tmp_path` for the folder of its temporary files, such as `tmp_path=/mnt/tmp`. The default is the temporary folder of the system, which can be a small disk. chDB only reads Parquet for now, and `abfss://` needs an account key or the managed identity of an Azure VM.
 - **Spark**: any Spark setting. `spark` gets 60% of the machine's memory by default, between 4 and 31 GB.
-- **Fabric, Databricks and EMR**: only what a running session can change, and it is put back after the run. Set the rest, such as executor memory, where the session starts.
+- **Fabric, Databricks and EMR**: only what a running session can change, and it is put back after the run. Set the rest, such as executor memory, where the session starts. In Fabric, `spark.native.enabled=true` or `false` turns the native execution engine on or off, whatever the environment has. Databricks sets Photon in the cluster, so it can't be a setting here.
 - **Sail**: its own settings, such as `execution.batch_size`, not those of Spark
 - **DataFusion**: its [settings](https://datafusion.apache.org/user-guide/configs.html) by their full name, such as `datafusion.execution.target_partitions` or `datafusion.runtime.memory_limit`
 - **Quixote**: `cpu_threads`, `memory_limit`, `query_memory_limit` and the other options of its `Runtime`. Sizes are in `MiB` or `GiB`. A query gets three quarters of `memory_limit` by default.
