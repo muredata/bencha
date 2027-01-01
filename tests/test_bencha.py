@@ -12,6 +12,7 @@ from dataclasses import asdict, replace
 from datetime import date
 from decimal import Decimal
 from functools import partial
+from importlib.metadata import version
 from pathlib import Path
 from platform import python_version
 from unittest.mock import MagicMock
@@ -697,6 +698,15 @@ def test_chdb_returns_times_without_a_zone():
     engine.close()
 
 
+def test_chdb_tells_the_versions_of_its_two_packages(monkeypatch):
+    chdb = pytest.importorskip("chdb")
+    monkeypatch.setattr(chdb, "__version__", "0")  # It can be the one of either package.
+    engine = ENGINES["chdb"]()
+    assert engine.version == version("chdb")
+    assert engine.settings["chdb_core"] == version("chdb-core")
+    engine.close()
+
+
 def test_chdb_only_reads_parquet():
     pytest.importorskip("chdb")
     with pytest.raises(ValueError, match="only reads Parquet"):
@@ -711,7 +721,7 @@ def test_chdb_writes_its_temporary_files_to_tmp_path(tmp_path, monkeypatch):
     config = {"tmp_path": folder, "max_bytes_before_external_sort": 10**7}
     config["max_bytes_ratio_before_external_sort"] = 0
     engine = ENGINES["chdb"]({name: str(value) for name, value in config.items()})
-    assert engine.settings == {"tmp_path": str(folder)}
+    assert engine.settings["tmp_path"] == str(folder)
     assert os.environ["TMPDIR"] == str(tmp_path)
     engine.query("SELECT number FROM numbers(5000000) ORDER BY sipHash64(number) LIMIT 4000000, 1")
     written = "SELECT value FROM system.events WHERE event = 'ExternalSortWritePart'"
@@ -721,7 +731,7 @@ def test_chdb_writes_its_temporary_files_to_tmp_path(tmp_path, monkeypatch):
     engine.close()
 
     engine = ENGINES["chdb"]()
-    assert engine.settings == {"tmp_path": str(tmp_path)}
+    assert engine.settings["tmp_path"] == str(tmp_path)
     engine.close()
     (tmp_path / "file").touch()
     with pytest.raises(ValueError, match="can't write to the tmp_path"):
