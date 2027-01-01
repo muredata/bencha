@@ -12,8 +12,9 @@ def load(benchmark: str, scale: float) -> dict[int, str]:
     TPC-DS at 10 and 100 they are the answers that every engine gave.
 
     Some queries are missing because more than one answer is right: those of ClickBench with ties at
-    their limit, and 78 of TPC-DS, where engines round halves differently. TPC-DS also lacks 49, 65
-    and 98 at scale 10 and 100, and 7, 26 and 54 at 100, because the engines don't agree there.
+    their limit, and 78 of TPC-DS, where engines round halves differently. At scale 10 and 100,
+    TPC-DS also lacks 65, with ties at its limit, and 49 and 98, where the rounding of a ratio
+    changes a rank or a digit. At 100 it lacks 7, 26 and 54 too, where the engines don't agree.
     """
     file = Path(__file__).with_name("benchmarks") / "reference.json"
     name = benchmark if scale == 1 else f"{benchmark}-sf{scale:g}"
