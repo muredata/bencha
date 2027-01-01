@@ -882,6 +882,13 @@ def test_databricks_spark_reads_volumes_and_records_its_settings(platform_sessio
     engine = ENGINES["databricks_spark"]()
     assert (engine.version, engine.runtime_version) == ("4.1.1.5.5", "18.0")
     assert "PHOTON" in engine.settings.values()
+    java = "spark.driver.extraJavaOptions"
+    assert engine.settings[java] is None
+    cache = "-XX:ReservedCodeCacheSize=1g"
+    options = f"-Da=b -XX:+IgnoreUnrecognizedVMOptions --add-modules=c {cache}"
+    with monkeypatch.context() as patch:
+        patch.setattr(platform_session.conf, "get", {java: options}.get)
+        assert ENGINES["databricks_spark"]().settings[java] == cache
     platform_session._jvm.io.delta.package.VERSION.return_value = "1.1.0"
     assert engine.reader("delta") is None
     engine.register("orders", "/Volumes/main/bench/tpch/orders", "delta")
