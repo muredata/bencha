@@ -1,4 +1,5 @@
 import os
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryFile
 from unittest.mock import patch
@@ -23,17 +24,20 @@ class ChDB(Engine):
     }
 
     def __init__(self, config: dict[str, str] | None = None):
-        import chdb
         import pandas  # noqa: F401  # chDB would load it during the first query.
         from chdb.session import Session
 
-        self.version = chdb.__version__
+        # chdb.__version__ can be the one of chdb-core, because both packages install that file.
+        self.version = version("chdb")
         self.tables: dict[str, str] = {}  # the ones on S3
         self.credentials = self.keys = None  # of S3
         settings = self.defaults | (config or {})
         folder = settings.pop("tmp_path", None)
         self.session = _open(Session, folder) if folder else Session()
-        self.settings = {"tmp_path": hide_location(str(_tmp_path(self.session)))}
+        self.settings = {
+            "chdb_core": version("chdb-core"),  # the package with ClickHouse itself
+            "tmp_path": hide_location(str(_tmp_path(self.session))),
+        }
         for name, value in settings.items():
             try:
                 self.session.query(f"SET {name} = {_text(value)}")
