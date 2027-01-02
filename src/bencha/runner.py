@@ -49,7 +49,7 @@ def run(
     the path or URL of a JSON file. The result keeps it, without the values that look like secrets.
 
     The answers of the last iteration are checked against the reference, which there is for
-    scale 1, and for TPC-H also at 10 and 100.
+    scale 1, and for TPC-H and TPC-DS also at 10 and 100.
     With validation=False they are not. It can also be the id, path or URL of another result, to
     check them against the answers of that run at any scale.
 

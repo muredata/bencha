@@ -892,6 +892,13 @@ def test_databricks_spark_reads_volumes_and_records_its_settings(platform_sessio
     engine = ENGINES["databricks_spark"]()
     assert (engine.version, engine.runtime_version) == ("4.1.1.5.5", "18.0")
     assert "PHOTON" in engine.settings.values()
+    java = "spark.driver.extraJavaOptions"
+    assert engine.settings[java] is None
+    cache = "-XX:ReservedCodeCacheSize=1g"
+    options = f"-Da=b -XX:+IgnoreUnrecognizedVMOptions --add-modules=c {cache}"
+    with monkeypatch.context() as patch:
+        patch.setattr(platform_session.conf, "get", {java: options}.get)
+        assert ENGINES["databricks_spark"]().settings[java] == cache
     platform_session._jvm.io.delta.package.VERSION.return_value = "1.1.0"
     assert engine.reader("delta") is None
     engine.register("orders", "/Volumes/main/bench/tpch/orders", "delta")
@@ -1383,10 +1390,11 @@ def test_the_answers_match_the_reference(capsys):
     assert "answers not checked, there is no reference for scale 0.01" in capsys.readouterr().out
 
 
-def test_tpch_has_a_reference_at_the_usual_scales():
+def test_tpc_has_a_reference_at_the_usual_scales():
     assert [len(reference.load("tpch", scale)) for scale in (1, 10.0, 100, 30)] == [22, 22, 22, 0]
     assert reference.load("tpch", 10) != reference.load("tpch", 100)
-    assert reference.load("tpcds", 10) == {}
+    assert [len(reference.load("tpcds", scale)) for scale in (1, 10, 100, 30)] == [98, 95, 92, 0]
+    assert reference.load("tpcds", 10) != reference.load("tpcds", 100)
 
 
 def test_an_azure_vm_tells_its_size_and_image(monkeypatch):
